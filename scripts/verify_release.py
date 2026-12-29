@@ -39,6 +39,7 @@ def check_provider(platform,binary):
     require(all(name.encode() in binary for name in (*DIRECT_MARKERS,*local)),
             "Missing production endpoint, browser or credential-store marker on "+platform)
     require(all(x not in binary for x in (b"BOLT_UNIT_PORT",b"BOLT_UNIT_ARGS",
+                                         b"BOLT_TEST_CHAT_PORT",b"BOLT_TEST_CONVERSE_PORT",
                                          b"isolated_broker_process",b"temporary-fixture")),
             "Test-only provider marker in release build")
     return dict(endpoints=6,local=list(local),test_markers=False)

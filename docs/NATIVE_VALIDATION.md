@@ -1,10 +1,10 @@
 # Run Bolt on your own machine
 
-**Use the single-platform archive for your computer.** The unsigned 5.0.0-alpha.12 preview runs from its extracted folder. You can open the terminal and inspect the examples without signing in, installing Codex CLI or setting up a Linux guest. The optional installation test needs Python 3.11 or later.
+**Use the single-platform archive for your computer.** The unsigned 5.0.0-alpha.13 preview runs from its extracted folder. You can open the terminal and inspect the examples without signing in, installing Codex CLI or setting up a Linux guest. The optional installation test needs Python 3.11 or later.
 
 ## Choose the archive
 
-Platform downloads from the website start with `Bolt-5.0.0-alpha.12-preview-app-`. Each contains a short `START.md`, licenses, examples, local adapters and offline checks. Full developer packages omit the `app-` marker and add source code, documentation and measurement records. Use the checksum list for the files you downloaded. Use a native terminal and Python for your processor. For example, choose Windows ARM64 on an ARM laptop even if the OS can run x64 applications.
+Platform downloads from the website start with `Bolt-5.0.0-alpha.13-preview-app-`. Each contains a short `START.md`, licenses, examples, local adapters and offline checks. Full developer packages omit the `app-` marker and add source code, documentation and measurement records. Use the checksum list for the files you downloaded. Use a native terminal and Python for your processor. For example, choose Windows ARM64 on an ARM laptop even if the OS can run x64 applications.
 
 | Archive ending | Report field `host.bh_target` | Release check |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Platform downloads from the website start with `Bolt-5.0.0-alpha.12-preview-app-
 | `windows-x86_64.zip` | `windows-x86_64` | Wine on Linux |
 | `windows-arm64.zip` | `windows-aarch64` | ARM Wine on emulated Linux |
 
-The [release checks](RELEASE12_CHECKS.md) describe evidence for each platform. A cross-build or emulated test leaves native behavior open. Record any translation layer such as Rosetta, Windows x64 emulation or WSL separately. A target string alone cannot establish native execution.
+The [release checks](../evidence/alpha13/README.md#platform-checks) describe evidence for each platform. A cross-build or emulated test leaves native behavior open. Record any translation layer such as Rosetta, Windows x64 emulation or WSL separately. A target string alone cannot establish native execution.
 
 ## Verify and unpack
 
@@ -25,7 +25,7 @@ These builds have no publisher signature or Apple notarization. A checksum can d
 ### Linux and macOS
 
 ```sh
-archive=Bolt-5.0.0-alpha.12-preview-app-linux-x86_64.tar.gz
+archive=Bolt-5.0.0-alpha.13-preview-app-linux-x86_64.tar.gz
 folder=${archive%.tar.gz}
 expected=$(awk -v file="$archive" '$2 == file {print $1}' SHA256SUMS)
 case "$(uname -s)" in
@@ -45,7 +45,7 @@ fi
 ### Windows PowerShell
 
 ```powershell
-$archive = 'Bolt-5.0.0-alpha.12-preview-app-windows-x86_64.zip'
+$archive = 'Bolt-5.0.0-alpha.13-preview-app-windows-x86_64.zip'
 $folder = [IO.Path]::GetFileNameWithoutExtension($archive)
 $rows = @(Get-Content -LiteralPath .\SHA256SUMS -ErrorAction Stop |
   Where-Object { $_.EndsWith("  $archive") })
@@ -61,7 +61,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Bolt failed to start' }
 
 ## Open a chat
 
-Expect `5.0.0-alpha.12`. From the extracted folder, run `./bh` on Linux or macOS and `.\bh.exe` in Windows PowerShell. Type `/help` to explore the controls and `/exit` to leave. To work in a project, open a terminal in its directory and run Bolt using the executable’s absolute path. No system-wide installation is required.
+Expect `5.0.0-alpha.13`. From the extracted folder, run `./bh` on Linux or macOS and `.\bh.exe` in Windows PowerShell. Type `/help` to explore the controls and `/exit` to leave. To work in a project, open a terminal in its directory and run Bolt using the executable’s absolute path. No system-wide installation is required.
 
 For a [first task](TERMINAL_GOALS.md), check the selected model and permissions before submitting a message. Read only can still send permitted code to the chosen model. Trusted can save eligible project changes. Sandboxed lets you work across folders on private copies. Full access lets commands run as you in any folder, use the network and modify or delete files without further confirmation. The [offline checkout walkthrough](QUICKSTART.md) is a way to try local tools without sending code.
 
@@ -90,7 +90,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Bolt installation check failed' }
 
 The [installation check](../scripts/check_install.py) runs the four checks below in one command. Look for **Offline tests passed** and, if requested, a new `bolt-install.json` beside the archive. The fixture declines managed sessions and inherited MCP connections. It never signs you in.
 
-1. The first line should show `5.0.0-alpha.12` and the target above. The [separate guest](RUNNER.md) can run isolated project checks on Linux x86-64. This test uses no guest on any OS.
+1. The first line should show `5.0.0-alpha.13` and the target above. The [separate guest](RUNNER.md) can run isolated project checks on Linux x86-64. This test uses no guest on any OS.
 2. The [portable self-test](../scripts/check_host.py) runs 18 checks in temporary storage, including skill selection, Code Mode, an extension, a rejected edit, private repair, independent replay and stale-source refusal. The [voucher review](../scripts/check_vouchers.py) adds six direct cases and a scripted Code Mode answer with three citations.
 3. The [MCP server test](../integrations/mcp/checkout.py) should cite `shop/pricing.py:7` and report four read-only tools. Bolt’s **MCP client** requires a trusted launcher and a Unix socket pair on Linux or macOS. Try the [four-tool walkthrough](ADDONS.md) there.
 4. The [interruption test](#interrupt-a-session-after-a-tool-call) expects the child to exit 130. The installation check exits zero only after cancellation and safe recovery agree.

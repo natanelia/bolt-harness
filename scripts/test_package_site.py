@@ -1,5 +1,6 @@
 """Small offline fixtures for the portable marketing archive. No app binaries or downloads."""
 import io
+import json
 from pathlib import Path
 import tarfile
 import tempfile
@@ -11,10 +12,10 @@ import zipfile
 import package_site as web
 
 
-VERSION = "5.0.0-alpha.12"
+VERSION = "5.0.0-alpha.13"
 LABEL = '<span data-study>Bolt 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
 HOME = LABEL.replace(b"alpha.7", b"alpha.12").replace(b"53bdf00", b"b0ab6b8")
-DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.12</p>'
+DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.13</p>'
 PREFIX = f"Bolt-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
 GUIDE = "docs/BENCH_READ_TASK.md"
@@ -119,6 +120,23 @@ class SitePackage(unittest.TestCase):
     def build(self):
         return web.package(self.dist, self.data, self.out)
 
+    def test_mac_installer_belongs_to_this_release_and_portable_app(self):
+        installer = self.root / f"Bolt-{VERSION}-macos-universal.pkg"
+        installer.write_bytes(b"pkg")
+        record = self.root / "evidence/alpha13/downloads/installer.json"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps(dict(file=installer.name, version=VERSION, bytes=3,
+                                         sha256=web.sha(b"pkg"), app_sha256=web.sha(b"app"))))
+        portable = {PREFIX + "app-macos-universal.tar.gz": web.sha(b"app")}
+        self.assertEqual(web.installer_pin(VERSION, installer, portable), web.sha(b"pkg"))
+        with self.assertRaisesRegex(ValueError, "release"):
+            web.installer_pin("5.0.0-alpha.12", installer, portable)
+        with self.assertRaisesRegex(ValueError, "recorded app"):
+            web.installer_pin(VERSION, installer, {next(iter(portable)): web.sha(b"old")})
+        installer.write_bytes(b"truncated or stale package")
+        with self.assertRaisesRegex(ValueError, "recorded app"):
+            web.installer_pin(VERSION, installer, portable)
+
     def test_five_compact_apps_keep_the_source_and_guest_links(self):
         folder = self.root / "apps"
         folder.mkdir()
@@ -212,14 +230,14 @@ class SitePackage(unittest.TestCase):
 
     def test_specific_download_and_historical_study_pair(self):
         self.assertEqual(web.site_evidence.study_scope(VERSION, self.site), "evidence/alpha7/")
-        for other in ("5.0.0-alpha.13", "5.0.0-alpha.10", "5.0.0-alpha.9", "5.0.0-alpha.8", "5.0.0-alpha.7", "5.0.0"):
+        for other in ("5.0.0-alpha.14", "5.0.0-alpha.12", "5.0.0-alpha.10", "5.0.0-alpha.9", "5.0.0-alpha.8", "5.0.0-alpha.7", "5.0.0"):
             with self.assertRaisesRegex(ValueError, "measured versions"):
                 web.site_evidence.study_scope(other, self.site)
         for name in ("index.html", "checkout.html", "measurements.html"):
             body = self.site[name]
             label, other = HOME, LABEL
             for changed in (body.replace(label, b""), body + label, body.replace(label, other),
-                            body.replace(label, HOME.replace(VERSION.encode(), b"5.0.0-alpha.9")),
+                            body.replace(label, HOME.replace(b"5.0.0-alpha.12", b"5.0.0-alpha.9")),
                             body.replace(label, HOME.replace(b"alpha.12", b"alpha.8")),
                             body.replace(label, label.replace(b"revision", b"outdated"))):
                 with self.subTest(page=name), self.assertRaisesRegex(ValueError, "study label"):

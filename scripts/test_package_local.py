@@ -20,8 +20,8 @@ class LocalDistribution(unittest.TestCase):
 
     def test_supervisor_and_runtime_are_pinned_together(self):
         import bench_local_chat12 as bench_local_chat
-        self.assertEqual(bundle.APP + ".tar.gz", bundle.apps.archive_name("linux-x86_64"))
-        self.assertEqual(bundle.BOLT, bundle.apps.release.EXECUTABLE)
+        self.assertEqual(bundle.APP + ".tar.gz", bundle.apps.archive_name("linux-x86_64", bundle.local_release.VERSION))
+        self.assertEqual(bundle.BOLT, bundle.local_release.EXECUTABLE)
         self.assertEqual((bundle.BOLT, bundle.STARTER), (bench_local_chat.CONTROL, bench_local_chat.STARTER))
         self.assertIn("native/src/supervision.rs", bundle.INPUTS)
         for name, pin in bundle.INPUTS.items():
@@ -36,7 +36,7 @@ class LocalDistribution(unittest.TestCase):
         app = self.root / (bundle.APP + ".tar.gz")
         app.write_bytes(b"zip")
         digest = sha256(b"zip").hexdigest()
-        with patch.object(bundle.apps, "audited") as checked:
+        with patch.object(bundle, "audited_pair") as checked:
             for pin in (None, "", "0"*64, "x"*64):
                 with self.subTest(pin=pin), self.assertRaises(ValueError):
                     bundle.files(app, self.root / "bh-local", self.root, pin)
@@ -54,7 +54,7 @@ class LocalDistribution(unittest.TestCase):
         path = bundle.LOCAL + "peer.py"
         origin = {path: (bundle.ROOT / path).read_bytes(), "bh": b"trusted"}
         with patch.object(bundle, "BOLT", sha256(b"trusted").hexdigest()), \
-                patch.object(bundle.apps, "audited"):
+                patch.object(bundle, "audited_pair"):
             for key in ("LOCAL.md", "LOCAL.json", "bh-local", path, bundle.LOCAL + "chat.py",
                         bundle.LOCAL + "native/src/supervision.rs"):
                 with self.subTest(key=key), patch.object(bundle.apps, "inspect", return_value={**origin, key:b"old"}), \

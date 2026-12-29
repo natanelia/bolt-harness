@@ -15,11 +15,13 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import package_apps as apps
+import check_release12 as local_release
 
 VERSION = "0.3.0"
 NAME = f"Bolt-Local-{VERSION}-alpha.12-linux-x86_64"
-APP = apps.TITLE + "-linux-x86_64"
-BOLT = apps.release.EXECUTABLE
+# The independently measured optional supervisor pins its original runtime.
+APP = apps.app_title(local_release.VERSION) + "-linux-x86_64"
+BOLT = local_release.EXECUTABLE
 STARTER = "4a15829580d8aefa2ca2b80c30e5c05ad4be48d1fa0e1efe83d6295a395621df"
 SOURCE = "c637d852162739bb023e2ea4219f7809dbd13360"
 LOCAL = "integrations/local/"
@@ -69,13 +71,21 @@ def source_args(parser):
     parser.add_argument("--launcher", required=True, type=Path)
 
 
+def audited_pair(distribution):
+    paired = local_release.distribution(local_release.records(), distribution)
+    checked = json.loads((local_release.LAB / "downloads/gate-replay.json").read_bytes())["checked"]
+    require(paired.archives == checked["dist"]["archives"], "The local model build needs its original distribution")
+    return paired
+
+
 def files(app, starter, distribution, pin):
     # The packaging revision contributes to BUILD.json, so an app cannot embed
     # its own final archive hash. Require the external pin and full readback.
     require(type(pin) is str and len(pin) == 64 and app.name == APP + ".tar.gz",
             "Expected the pinned alpha.12 Linux app")
     data = read(app, pin)
-    result = apps.inspect(data, "linux-x86_64", apps.audited(distribution), include=True)
+    paired = audited_pair(distribution)
+    result = apps.inspect(data, "linux-x86_64", paired, include=True)
     selected = index(result)
     require(selected.get("bh") == BOLT and selected.get(LOCAL + "peer.py") == INPUTS["peer.py"],
             "Unknown terminal or peer")

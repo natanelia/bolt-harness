@@ -2,6 +2,22 @@
 
 The IR belongs to the `bh` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
 
+## Alpha.13 module inventory
+
+Each [checkpoint build](../evidence/alpha13/platforms/builds.jsonl) at `1585cc9` emitted the executable and IR in one compiler invocation. Controller columns cover `bh.ll`. On Linux x86-64 the separate `bolt-core` module contains 217 definitions. The [module manifests](../evidence/alpha13/ir/) list targets, sizes and hashes.
+
+| Target | Modules | Controller functions | Controller IR bytes | Total IR bytes | Executable bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x86_64 | 98 | 3,836 | 201,585,951 | 273,561,195 | 9,137,184 |
+| linux-arm64 | 97 | 3,769 | 196,945,615 | 267,949,276 | 7,674,096 |
+| macos-arm64 | 95 | 3,715 | 195,943,471 | 265,016,509 | 9,016,320 |
+| macos-x86_64 | 96 | 3,717 | 197,511,453 | 267,661,867 | 10,140,670 |
+| windows-x86_64 | 101 | 3,696 | 192,636,140 | 263,431,665 | 8,699,392 |
+| windows-arm64 | 102 | 3,695 | 190,252,265 | 259,686,618 | 7,172,096 |
+| All targets | 589 | 22,428 | 1,174,874,895 | 1,597,307,130 | 51,839,758 |
+
+The companion `Bolt-5.0.0-alpha.13-all-llvm-ir.zip` contains all six targets and two function indexes per target. Its size is 176,229,838 bytes. Its SHA-256 digest is `246567cf0115737a66ca8fb38105f42068d8b6682be429fdb810afbf8d6672f8`.
+
 ## Alpha.12 module inventory
 
 The [checkpoint build](../evidence/alpha12/platforms/builds.jsonl) at `b0ab6b8` produced the executable and the IR for each target in the same compiler invocation. The controller column counts `bh.ll` alone. On Linux x86-64 the separate `bolt-core` module adds 217 definitions. [Module manifests](../evidence/alpha12/ir/) include individual sizes, target triples and SHA-256 digests.
@@ -117,7 +133,7 @@ done
 
 The other `.ll` files are the modules emitted by Rust's ThinLTO build, including dependencies and parts of the Rust standard library. Each file is an independent module. Concatenation would introduce conflicting LLVM names and metadata. The assembly and native libraries supplied by the platform linker need not have an LLVM representation.
 
-See the [build records](../evidence/alpha12/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha12/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
+See the [build records](../evidence/alpha13/platforms/builds.jsonl) for compiler versions, executable SHA-256 digests, counts and capture digests. Each [per-platform manifest](../evidence/alpha13/ir/) records every emitted module's original filename, actual target triple, size, definitions, declarations, verifier and checksum. The IR may contain compiler paths, embedded program strings and Rust package source paths. Inspect those before sharing a new build.
 
 ## Emit only the local target
 
@@ -167,8 +183,8 @@ Use the matching Linux x86-64 Rust 1.100.1 toolchain with its LLVM 23.1.5 shared
 
 ```sh
 python3 -EsB scripts/verify_release.py \
-  dist/alpha12/Bolt-5.0.0-alpha.12-preview-all.zip \
-  dist/alpha12/ir/Bolt-5.0.0-alpha.12-all-llvm-ir.zip \
+  dist/alpha13/Bolt-5.0.0-alpha.13-preview-all.zip \
+  dist/alpha13/ir/Bolt-5.0.0-alpha.13-all-llvm-ir.zip \
   --out readback.json
 ```
 

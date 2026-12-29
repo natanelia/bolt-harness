@@ -76,7 +76,7 @@ A normal project request starts with a shortlist of up to 24 approved files and 
 
 ## Project permissions
 
-[See all four choices and the file picker](../evidence/alpha12/access/README.md). Connect a model first. Use `/login` to choose ChatGPT or Bedrock, then `/permissions`. The choice applies to the selected provider.
+[See all four choices and the file picker](../evidence/alpha13/access/README.md). Connect a model first. Use `/login` to choose ChatGPT or Bedrock, then `/permissions`. The choice applies to the selected provider.
 
 Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/permissions` to change access or `/untrust` to remove the saved decision. The default bottom bar shows your selection. Change permissions between messages to keep the chat, sign-in and usage totals. This sends no model request. Provider cache reuse is never guaranteed.
 

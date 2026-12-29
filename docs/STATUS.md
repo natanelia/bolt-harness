@@ -1,10 +1,18 @@
 # Bolt 5.0 implementation status
 
-29 December 2026 · Unsigned preview 5.0.0-alpha.12 · [Master PRD, revision 3](PRD.md)
+29 December 2026 · Unsigned preview 5.0.0-alpha.13 · [Master PRD, revision 3](PRD.md)
 
-[Measurements](../evidence/alpha12/RESULTS.md) · [Platform checks](../evidence/alpha12/platforms/README.md) · [Download checks](../evidence/alpha12/downloads/README.md) · [Previous preview](../evidence/alpha11/RESULTS.md)
+[Alpha.13 release checks](../evidence/alpha13/README.md) · [Bedrock setup](BEDROCK_START.md) · [Measurements from alpha.12](../evidence/alpha12/RESULTS.md)
 
 **Gate B remains open.** Bolt can investigate a bug, carry a private draft through later turns and deliver an inert patch for review. The same checker accepts an external diff. A verified result applies to the recorded checks and revision. Independent grading, native host coverage, live model quality, provider costs and developer acceptance still limit release.
+
+## What changed in alpha.13
+
+**Connect from the composer.** Type `/login` to choose ChatGPT or Amazon Bedrock. Use `/login bedrock` to search existing AWS profiles, pick a region and model, and confirm AWS billing. IAM profiles work directly. A current AWS CLI v2 handles supported SSO, login and role profiles. A hidden prompt accepts a Bedrock API key. Bolt can remember the selection. Check `/login status` or disconnect with `/logout bedrock`.
+
+**Keep control of your draft.** If you tried to send a question before connecting, `/edit` brings it back after sign-in. Review the text and send it when ready. Changing providers does not forward that question.
+
+The [terminal exercise](../evidence/alpha13/README.md#sign-in) used temporary accounts and a local peer. Live AWS entitlements, SSO browser completion, model quality and charges remain unmeasured.
 
 ## What changed in alpha.12
 
@@ -14,7 +22,7 @@
 
 **Keep a conversation.** Use `/session new` to record future work and `/sessions` to find it again. `/session open 1` opens the first listed chat with fresh model context. The [upgrade exercise](../evidence/alpha12/upgrade/README.md) opened chats across both releases. Reopening a private draft did not grant permission to export it.
 
-## What we measured
+## What we measured in alpha.12
 
 On the [same warm Linux machine](../evidence/alpha12/interactive/clocks.md), the editable prompt took 0.757 ms median and 1.436 ms p95. Relative to alpha.11, its median improved slightly, its p95 rose and median proportional memory fell from 1,836 to 1,760 KiB. During 100 separate 500 MiB floods [key echo](../evidence/alpha12/interactive/README.md) took 1.061 ms at p95.
 
@@ -37,7 +45,7 @@ The [local cache trial](../evidence/alpha12/prefix/README.md) retained matching 
 | Deliver | `bh export`, `bh verify-export`, `bh apply --preview` | Fresh destinations outside the project. `bh apply` supports previews only. [Trusted chat](TERMINAL_GOALS.md#direct-changes-in-trusted) can already save eligible existing files. `bh undo` produces a guarded inverse proposal. No commit, signing, push or PR. |
 | Continue | `bh sessions`, `bh session`, `--from`, `--fork`, `--at` | Reopen references, continue a private patch or branch from an earlier attempt with fresh checks and authority. An unresolved effect blocks continuation. |
 | Share local tools | [`bh mcp`](MCP_QUICKSTART.md) | The stdio server makes the selected inspection, private editing and checking tools available to another client. [Client trials](../evidence/alpha9/cli/mcp.jsonl) cover four cited answers and one configuration-only route. |
-| Connect | `bh login`, `bh models`, `bh doctor` | [Direct ChatGPT](CHATGPT.md) works independently of the optional Codex adapter. [Bedrock](BEDROCK_BUDGET.md) and a local model socket have separate preview routes. A configured account, catalog access and inference access are distinct. [CPU model trials](../evidence/development/local/README.md) use synthetic TypeScript. |
+| Connect | `bh login`, `bh models`, `bh doctor` | [Direct ChatGPT](CHATGPT.md) works independently of the optional Codex adapter. [Bedrock](BEDROCK_START.md) and a local model socket have separate preview routes. A configured account, catalog access and inference access are distinct. [CPU model trials](../evidence/development/local/README.md) use synthetic TypeScript. |
 
 ## Gate A · Report to reviewed patch
 

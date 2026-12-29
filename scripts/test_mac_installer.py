@@ -6,6 +6,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 import mac_installer as mac
@@ -60,7 +61,10 @@ class Installer(unittest.TestCase):
         self.assertNotEqual(self.preflight().returncode, 0)
 
     def test_wrong_input_and_replaced_output(self):
-        with self.assertRaisesRegex(ValueError, "released Mac archive"):
+        with patch.object(mac, "ROOT", self.root), self.assertRaisesRegex(ValueError, "released Mac archive"):
+            receipt = self.root / "evidence/alpha13/downloads/gate-replay.json"
+            receipt.parent.mkdir(parents=True)
+            receipt.write_text(mac.json.dumps({"checked": {"apps": {mac.APP + ".tar.gz": mac.sha(b"app")}}}))
             mac.source(b"other app")
         package = self.root / mac.PACKAGE
         sums = self.root / "SHA256SUMS"
@@ -100,10 +104,10 @@ class Installer(unittest.TestCase):
         self.assertEqual(stream[76:87], b"TRAILER!!!\0")
 
     def test_released_package(self):
-        directory = mac.ROOT / "dist/alpha12"
+        directory = mac.ROOT / "dist/alpha13"
         original = directory / "apps" / (mac.APP + ".tar.gz")
         if not original.exists() or not (directory / "installer").is_dir():
-            self.skipTest("Needs the local alpha.12 app and installer")
+            self.skipTest("Needs the local alpha.13 app and installer")
         if not all(shutil.which(tool) for tool in ("mkbom", "lsbom", "bsdtar", "cksum")):
             self.skipTest("Needs the offline installer tools")
         raw = mac.build(mac.read(original))
