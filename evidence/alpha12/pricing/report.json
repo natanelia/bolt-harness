@@ -1,0 +1,41 @@
+{
+  "addons": "1a7a38b54fc420e28106237d2654fd1cd9c246c087026ea2bbe6a8d9a40bd710",
+  "alternate": "acb5761f48882751bf8c0d1db456eded9ce8aa7c1af1d20bf4b6e89d722ba9e3",
+  "binary": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4",
+  "checker": "04e166a53086c063e0d1cfac1970809de739d717b3ca67ebf1b8bf098245da31",
+  "checkout_unchanged": true,
+  "contract": "7a0598d262ecea8f1a87fc9f5cff1389878dbdc2cc39f86728b11adefcce32d1",
+  "controller": "b0ab6b8f61b6f36d5d3a991e1d5082d38a8b77da",
+  "delivery": "617fa95161217b3f3a5398d06d16d669e971126e33b7308fab3b803aacdfa95c",
+  "grader": "77420c3457bdaa0ffe4f00fe5ffb47d87fc792a73e972c1ec40f22aa68faa00d",
+  "handbook": "afc07131ecf35097fe907113e7ea448be6e981adf9771710f761f67bd756087b",
+  "loader": "4458f889d309fcc452ce3c2e42b742a987bd11583cd427d284b4255db818d58d",
+  "peer": "dbe827527d3f0f05191ef0d0e5703ea3f7e382ba8abeea07dea44444c937da48",
+  "producer": "270380a3e1cc6ce7a957b75343276dfb9428c14ee4b13d329cbe495ff642c72d",
+  "recheck": "334c0780f40df8b8fb9f6a6a817b2696",
+  "recorder": "ff1dc2d0bf68d422e8939212de3c3dba1a9352fd1583d274e26b084a106f8b61",
+  "repair": "8dd9f82f551ea22760d2a59d4b379432",
+  "repair_sha256": "8a23c21f3cba9df7a072eb1b5257e3f47ac3226f87f9a640aab992e01b5714f2",
+  "runs": {
+    "alternate-boundaries": {
+      "exit": 1,
+      "sha256": "be9c66dbaf0db8e566c804b98b8dd8a5a72e765b686f488b5a6bb68f4f60307b",
+      "task": "b67596c802618910519523c5b61e2b6a"
+    },
+    "alternate-suite": {
+      "exit": 0,
+      "sha256": "b0204546ec9871169b5cb87476c723f339b95674d3176ff96144d3d9f670cf5c",
+      "task": "06c1eb4b51dab7c92c90a3b62c25d382"
+    },
+    "checkout-boundaries": {
+      "exit": 0,
+      "sha256": "57d85dded1d408dc8217294cfff6a136cd2c1612ddc3cb7d92c676c808083b97",
+      "task": "608a0ca588ee4018e5307483cd879bf5"
+    }
+  },
+  "schema": "bolt.checkout-boundaries/6",
+  "script": "d81dce71edfe6059454cd380277edb2a5dbb1e7e37f3a0c8783b434f5208e779",
+  "shared": "b941b6dc3970f69c8ab8183c2711030481dde26beefde0582362bfc2e0e0fd4f",
+  "validator": "0414a614a9af3be151a1e45a310f7534a135082c1e7e1fc23dfba7a0c0615973",
+  "wrapper": "3c05351ebd8b406f18dabc05602388930fce73c116256b8429e11369b2be2053"
+}

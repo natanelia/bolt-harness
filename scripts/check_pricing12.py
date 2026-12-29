@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Compare the alpha.12 checkout repair with a plausible wrong patch in fresh offline guests."""
+from pathlib import Path
+import check_pricing11 as reference
+import check_release12 as release
+import preview_study
+from audit_offline import sha
+
+HERE = Path(__file__).resolve()
+# Only the release identity and recorder list change. The grader, inventory
+# and controls are exactly the ones used by the preceding release.
+_engine = preview_study.isolated(reference, "3c05351ebd8b406f18dabc05602388930fce73c116256b8429e11369b2be2053")
+_engine.release = release
+_engine.__doc__ = __doc__
+_reference = _engine.driver
+REPAIR, FOLDER, FILES = _engine.REPAIR, _engine.FOLDER, _engine.FILES
+
+
+def driver(*, archived=False):
+    # The current controller and recorder are pinned in both directions.
+    # Never use the historical alpha.11 hash map for a new observation.
+    study = _reference(archived=False)
+    original = study.reference
+
+    def identify(path, binary):
+        summary, trials, patch = original(path, binary)
+        summary.update(schema="bolt.checkout-boundaries/6", recorder=sha(HERE),
+                       loader=sha(Path(preview_study.__file__)))
+        return summary, trials, patch
+
+    study.reference = identify
+    return study
+
+
+_engine.driver = driver
+capture, replay, audit_report = _engine.capture, _engine.replay, _engine.audit_report
+
+if __name__ == "__main__":
+    _engine.main()
