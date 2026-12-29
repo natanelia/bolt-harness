@@ -146,13 +146,22 @@ def macho_profile(data, arm):
             minimum = f"{version >> 16}.{version >> 8 & 255}.{version & 255}"
         elif tag == 0x1D:
             start, length = struct.unpack_from("<II", data, pos+8)
+            require(page_count is None and length >= 20 and start + length == len(data),
+                    "Invalid code signature extent")
             magic, total, entries, kind, rel = struct.unpack_from(">5I", data, start)
-            require((magic, total, entries, kind) == (0xfade0cc0, length, 1, 0), "Unexpected code directory")
+            # ld64 can round LC_CODE_SIGNATURE up to 16 bytes. The SuperBlob
+            # length excludes those zero bytes. Never treat them as signed data.
+            require((magic, entries, kind) == (0xfade0cc0, 1, 0)
+                    and rel in (20, 24) and not any(data[start + 20:start + rel])
+                    and rel + 40 <= total <= length
+                    and length in (total, (total + 15) & ~15)
+                    and not any(data[start + total:]), "Unexpected code directory")
             fields = struct.unpack_from(">9I4B", data, start+rel)
             magic, limit, _, flags, hashes, _, specials, pages, extent, size_hash, algo, _, log_page = fields
             require(magic == 0xfade0c02 and flags & 2 and not specials and size_hash == 32 and algo == 2,
                     "Expect a linker-generated ad hoc code directory")
-            require(extent == start and rel+limit <= total and hashes+pages*size_hash <= limit and log_page <= 16,
+            require(extent == start and rel+limit == total and 40 <= hashes
+                    and hashes+pages*size_hash == limit and log_page <= 16,
                     "Incomplete code directory")
             page_size = 1 << log_page
             require(pages == (extent+page_size-1)//page_size, "Incomplete page coverage")
@@ -243,12 +252,14 @@ def make_archive(out, label, files, epoch, windows=False):
     prefix = label+"/"
     if windows:
         path = out/(label+".zip")
-        with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as z:
+        # A ZipInfo carries its own settings. Pass the level to writestr as
+        # well, so large evidence files in source downloads compress fully.
+        with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for name, data in sorted(files.items()):
                 entry = zipfile.ZipInfo(prefix+name, time.gmtime(epoch)[:6])
                 entry.create_system = 3
                 entry.external_attr = (0o100755 if executable(name) else 0o100644) << 16
-                z.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED)
+                z.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
         with zipfile.ZipFile(path) as z:
             require(z.testzip() is None and len(z.namelist()) == len(files), "Invalid ZIP")
             for name, data in files.items():

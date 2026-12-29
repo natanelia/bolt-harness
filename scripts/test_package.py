@@ -1,4 +1,5 @@
 """Release records must match the exact version, platform, binary and protocol."""
+import hashlib
 import json
 from pathlib import Path
 import struct
@@ -7,6 +8,45 @@ import unittest
 
 from compat import IMAGES
 from package import ROOT, SUMS, checksums, check_smoke, inspect_native, platform_dir, sha
+
+
+class MachOSignature(unittest.TestCase):
+    @staticmethod
+    def signed_image(padding=b"\x00", align_directory=False):
+        # One page with a single ad hoc CodeDirectory inside a SuperBlob.
+        def library(tag, name):
+            return struct.pack("<3I", tag, 12 + len(name), 12) + name
+        commands = (library(0xE, b"/usr/lib/dyld\0") + library(0xC, b"/usr/lib/libSystem.B.dylib\0")
+                    + struct.pack("<4I", 0x32, 16, 1, 13 << 16))
+        header = struct.pack("<8I", 0xfeedfacf, 0x100000C, 0, 2, 4, len(commands) + 16, 0, 0)
+        offset = 24 if align_directory else 20
+        total = offset + 123
+        code = (header + commands + struct.pack("<4I", 0x1D, 16, 256, total + len(padding))).ljust(256, b"\0")
+        signature = (struct.pack(">5I", 0xfade0cc0, total, 1, 0, offset).ljust(offset, b"\0")
+                     + struct.pack(">9I4B", 0xfade0c02, 123, 0x20400, 0x20002, 91, 88,
+                                   0, 1, len(code), 32, 2, 0, 14).ljust(88, b"\0")
+                     + b"bh\0" + hashlib.sha256(code).digest())
+        return code + signature + padding
+
+    def test_exact_and_aligned_code_signatures(self):
+        for image in (self.signed_image(b""), self.signed_image(), self.signed_image(b"", True)):
+            profile = inspect_native("macos-arm64", image)
+            self.assertEqual(profile["ad_hoc_pages_verified"], 1)
+
+    def test_modified_page_hash_lengths_and_padding_rejected(self):
+        image = self.signed_image()
+        cases = [self.signed_image(b"\x01"), self.signed_image(b"\x00\x00"),
+                 image[:-1], image + b"\x00"]
+        aligned = bytearray(self.signed_image(b"", True))
+        aligned[276] = 1
+        cases.append(aligned)
+        for index in (250, 263, 267, 275, 283, 295, 398):
+            damaged = bytearray(image)
+            damaged[index] ^= 1
+            cases.append(damaged)
+        for i, broken in enumerate(cases):
+            with self.subTest(case=i), self.assertRaises(ValueError):
+                inspect_native("macos-arm64", broken)
 
 
 class Manifest(unittest.TestCase):
