@@ -19,6 +19,7 @@ class Review:
     cut: str
     manifest: str
     launch: str
+    companion: tuple[str, str] | None = None
 
     @property
     def notes(self):
@@ -82,12 +83,18 @@ class Review:
                 "Installation does not match this release")
         return pins, checked, app
 
-    def audit(self, dist=None, *, portable=None, llvm=None, installed=None, folder=None):
+    def audit(self, dist=None, *, portable=None, llvm=None, installed=None, folder=None, local=None):
         gate = self.gate
         folder = self.notes if folder is None else folder
         require(dist or not (portable or llvm), "Supply --dist to inspect downloads")
         release = gate.records(gate.LAB, gate.LAB / "inputs.json.gz")
         pins, checked, app = self.receipts(folder, release)
+        require(self.companion is not None or local is None, "No reviewed companion for this release")
+        companion = {}
+        if self.companion is not None:
+            from local_receipts import load, verify
+            filename, pin = self.companion
+            companion["companion"] = verify(load(folder / "local"), pin, filename, app, checked["local"], local)
         if installed:
             # Pids, wall time and temporary names are absent. This replay is for
             # the same kernel and launch procedure, not other native environments.
@@ -109,7 +116,7 @@ class Review:
                     developer_archives_checked=len(checked["dist"]["archives"]) if dist else 0,
                     ir_archive_checked=bool(llvm), extra_install_report_matched=bool(installed),
                     recorded_install=app["archive"], installed_files=app["files"],
-                    programs_executed=False, publisher_authenticated=False)
+                    programs_executed=False, publisher_authenticated=False, **companion)
 
     def main(self, description):
         parser = argparse.ArgumentParser(description=description)
@@ -117,9 +124,12 @@ class Review:
         parser.add_argument("--apps", type=Path, help="Alternate app directory, defaults to DIST/apps")
         parser.add_argument("--llvm", type=Path, help="Paired all-target LLVM IR ZIP")
         parser.add_argument("--installed", type=Path, help="Compare a repeat report from the same Linux setup")
+        if self.companion is not None:
+            parser.add_argument("--local", type=Path, help="Read the optional Linux local model archive")
         args = parser.parse_args()
         try:
-            result = self.audit(args.dist, portable=args.apps, llvm=args.llvm, installed=args.installed)
+            result = self.audit(args.dist, portable=args.apps, llvm=args.llvm, installed=args.installed,
+                                local=getattr(args, "local", None))
             print(json.dumps(result, sort_keys=True))
         except (KeyError, OSError, TypeError, ValueError, tarfile.TarError, zipfile.BadZipFile) as error:
             parser.error(str(error))
