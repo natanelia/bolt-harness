@@ -2,13 +2,23 @@
 
 All example projects and case definitions in this folder are development fixtures. The attached Codex conversation supplied coding decisions through the same local tools exposed to another client. The examples are visible. They are not a blind evaluation, an external code review or evidence of a production success rate.
 
-## Current Linux preview · alpha.11
+## Current Linux preview · alpha.12
+
+[Results and limitations](alpha12/RESULTS.md) · [Study notes](alpha12/STUDY.md) · [Offline release checks](../docs/RELEASE12_CHECKS.md)
+
+- [Terminal walkthrough](alpha12/access/README.md) shows the file picker in two widths. [Local Qwen](alpha12/prefix/README.md) measures prompt reuse after access changes.
+- [Private work across folders](alpha12/runtime/README.md) covers file selection, search, draft edits, guest runs and changes in permissions. [Upgrade and rollback](alpha12/upgrade/README.md) uses disposable copies of saved histories.
+- [Checkout repair](alpha12/pricing/README.md) shows why two green patches can differ at the shipping threshold. The independent checker runs on the original and the delivered revision.
+- [Warm launches, typing, pressure and recovery](alpha12/interactive/README.md) are measured separately from [file tools](alpha12/files/README.md) and [CLI comparisons](../docs/CLI_LAB12.md). Use `./compare.sh --recorded` on Linux to check the current results without making a provider request.
+- The [six build targets](alpha12/platforms/README.md) have [paired LLVM IR](../docs/LLVM.md). Only Linux x86-64 ran on native hardware.
+
+## Earlier preview · alpha.11
 
 [Results and limitations](alpha11/RESULTS.md) · [Study plan](alpha11/STUDY.md) · [Offline release checks](../docs/RELEASE11_CHECKS.md)
 
 - [Private work across folders](alpha11/runtime/README.md) covers file selection, search, draft edits, guest runs and changes in permissions. [Upgrade and rollback](alpha11/upgrade/README.md) uses disposable copies of saved histories.
 - [Checkout repair](alpha11/pricing/README.md) shows why two green patches can differ at the shipping threshold. The independent checker runs on the original and the delivered revision.
-- [Warm launches, typing, pressure and recovery](alpha11/interactive/README.md) are measured separately from [file tools](alpha11/files/README.md) and [CLI comparisons](../docs/CLI_LAB11.md). Use `./compare.sh --recorded` on Linux to check the current results without making a provider request.
+- [Warm launches, typing, pressure and recovery](alpha11/interactive/README.md) are measured separately from [file tools](alpha11/files/README.md) and [CLI comparisons](../docs/CLI_LAB11.md). Use `./compare.sh --recorded-alpha11` on Linux to check the alpha.11 results without making a provider request.
 - The [six build targets](alpha11/platforms/README.md) have [paired LLVM IR](../docs/LLVM.md). Only Linux x86-64 ran on native hardware.
 
 ## Earlier preview · alpha.10

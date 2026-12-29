@@ -14,7 +14,7 @@ Platform downloads from the website start with `Bolt-5.0.0-alpha.12-preview-app-
 | `windows-x86_64.zip` | `windows-x86_64` | Wine on Linux |
 | `windows-arm64.zip` | `windows-aarch64` | ARM Wine on emulated Linux |
 
-The [release checks](RELEASE11_CHECKS.md) describe evidence for each platform. A cross-build or emulated test leaves native behavior open. Record any translation layer such as Rosetta, Windows x64 emulation or WSL separately. A target string alone cannot establish native execution.
+The [release checks](RELEASE12_CHECKS.md) describe evidence for each platform. A cross-build or emulated test leaves native behavior open. Record any translation layer such as Rosetta, Windows x64 emulation or WSL separately. A target string alone cannot establish native execution.
 
 ## Verify and unpack
 
