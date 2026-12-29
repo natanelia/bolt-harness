@@ -1,0 +1,144 @@
+{
+  "build": "00a93578bcead27b3740d873cd817b860ad6263a",
+  "checker": "e6206b70a9cd5e0ea309b24d2ce4a8aee117ed44a5bf451113d423c848d917d9",
+  "checker_source": "fd37b51813c5df5091f97cba1ec2d25d27f12f2ddc5f20170ed646cf57ac83ea",
+  "cli_zip_sha256": "621ba20db39515369482cf3213da0bde2fff35441dd5e6eace384fefabf9c1fe",
+  "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "ir_zip_sha256": "d6c0333ffb9048a89c42561a2759a005990608a6ce9608dfab1b4fec848382f5",
+  "llvm": "23.1.5",
+  "schema": "bolt.llvm.readback/1",
+  "source": "8e3698e4e94f4811045d173249c0bca47b5fece6",
+  "targets": {
+    "linux-arm64": {
+      "binary_sha256": "e5803fef9d11dd84b835e2e1999ead4be41ea6bdefd9e8cfae118cc6d5fd6ed3",
+      "indexed": 3984,
+      "indexes": {
+        "bh.ll": 3770,
+        "modules/bh.bolt_core-d26f61a418918e46.bolt_core.fc03c2be69742af6-cgu.0.rcgu.o.rcgu.ll": 214
+      },
+      "ir_bytes": 268045654,
+      "modules": 97,
+      "primary_sha256": "bfae66af7b9a9ee5e43ceb0f94cb4bbaf8898326cd7dd7c694aedd524b55994d",
+      "provider_markers": {
+        "endpoints": 6,
+        "local": [
+          "/usr/bin/secret-tool",
+          "/usr/bin/xdg-open"
+        ],
+        "test_markers": false
+      },
+      "verified": true
+    },
+    "linux-x86_64": {
+      "binary_sha256": "e4fb827a42bcec7b64c055ceacb212d0244b651dd6108256b896b479a34bb783",
+      "indexed": 4056,
+      "indexes": {
+        "bh.ll": 3837,
+        "modules/bh.bolt_core-b93f266a681517cc.bolt_core.b6ce353eeb763fdd-cgu.0.rcgu.o.rcgu.ll": 219
+      },
+      "ir_bytes": 273656094,
+      "modules": 98,
+      "primary_sha256": "c0d351a1c728d3d3db821f8ae518aded9db62ca2efef9e5426f46db2f869268d",
+      "provider_markers": {
+        "endpoints": 6,
+        "local": [
+          "/usr/bin/secret-tool",
+          "/usr/bin/xdg-open"
+        ],
+        "test_markers": false
+      },
+      "verified": true
+    },
+    "macos-arm64": {
+      "binary_sha256": "559d13915177f4dba26f529497558a80b874ca5a898c2af8e05add4503b1a749",
+      "indexed": 3927,
+      "indexes": {
+        "bh.ll": 3716,
+        "modules/bh.bolt_core-211598595d5e9bd4.bolt_core.d0f74c96db31a461-cgu.0.rcgu.o.rcgu.ll": 211
+      },
+      "ir_bytes": 265116647,
+      "modules": 95,
+      "primary_sha256": "4a0c75dc9d0998daef4b21abcb8686aedf2dbcca4fe478d394c4a26505c4247c",
+      "provider_markers": {
+        "endpoints": 6,
+        "local": [
+          "SecKeychainAddGenericPassword",
+          "SecKeychainFindGenericPassword",
+          "SecKeychainItemFreeContent",
+          "/usr/bin/open"
+        ],
+        "test_markers": false
+      },
+      "verified": true
+    },
+    "macos-x86_64": {
+      "binary_sha256": "61f8f95de327ca06ad6851415707ddc62a4d41b8bbe57e68ac3605c0c7f968df",
+      "indexed": 3934,
+      "indexes": {
+        "bh.ll": 3718,
+        "modules/bh.bolt_core-98c4ca84bb1d495d.bolt_core.ef5aee70f2e5a3b9-cgu.0.rcgu.o.rcgu.ll": 216
+      },
+      "ir_bytes": 267762147,
+      "modules": 96,
+      "primary_sha256": "bc5441c53d606e98ba58a6ea000537c609dec1c90e5322245c26a8c09abeeeea",
+      "provider_markers": {
+        "endpoints": 6,
+        "local": [
+          "SecKeychainAddGenericPassword",
+          "SecKeychainFindGenericPassword",
+          "SecKeychainItemFreeContent",
+          "/usr/bin/open"
+        ],
+        "test_markers": false
+      },
+      "verified": true
+    },
+    "windows-arm64": {
+      "binary_sha256": "d38f62bcbe5b738de2a3c507b55af14996a4641a54ac2596291ccb8edd92fa80",
+      "indexed": 3909,
+      "indexes": {
+        "bh.ll": 3696,
+        "modules/bh.bolt_core-71f9eebdc5de1284.bolt_core.a8a0e929f339b26f-cgu.0.rcgu.o.rcgu.ll": 213
+      },
+      "ir_bytes": 259790695,
+      "modules": 102,
+      "primary_sha256": "da5946974adfbe446a319f0ddefdeb293b29fdc358d932e07821acf22184de63",
+      "provider_markers": {
+        "endpoints": 6,
+        "local": [
+          "CryptProtectData",
+          "CryptUnprotectData",
+          "ShellExecuteW"
+        ],
+        "test_markers": false
+      },
+      "verified": true
+    },
+    "windows-x86_64": {
+      "binary_sha256": "f12e6560c75474599cb9a3b710a4a398f9b65de1537bc62ffd3ebcbdd06f1256",
+      "indexed": 3911,
+      "indexes": {
+        "bh.ll": 3697,
+        "modules/bh.bolt_core-7c368b903e307041.bolt_core.b6a6c23d4e700d5c-cgu.0.rcgu.o.rcgu.ll": 214
+      },
+      "ir_bytes": 263535345,
+      "modules": 101,
+      "primary_sha256": "dd4ab07cd0b3a5cb3207a5ffa5bb074c0df61e15ef5ee61aa2c99882258b83f4",
+      "provider_markers": {
+        "endpoints": 6,
+        "local": [
+          "CryptProtectData",
+          "CryptUnprotectData",
+          "ShellExecuteW"
+        ],
+        "test_markers": false
+      },
+      "verified": true
+    }
+  },
+  "total_indexed": 23721,
+  "total_ir_bytes": 1597906582,
+  "total_modules": 589,
+  "verifier": "LLVMVerifyModule",
+  "version": "5.0.0-alpha.14"
+}

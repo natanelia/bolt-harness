@@ -1,0 +1,12 @@
+{
+  "app_sha256": "01e4226f0374d24779ac570efd1a2a85ef8c15bfdea7777570f775e8def13280",
+  "binary_sha256": "0aaa5936973e7f827e19268c5101b0a0614a74bc081d888f8a9c85a5438a8bd7",
+  "bytes": 8240791,
+  "file": "Bolt-5.0.0-alpha.14-macos-universal.pkg",
+  "native_macos": false,
+  "notarized": false,
+  "schema": "bolt.mac-installer/1",
+  "sha256": "0834cfc8a74865a09e41f5378bc5f2180b198f57a086197a245f6d9de38c560a",
+  "signed": false,
+  "version": "5.0.0-alpha.14"
+}

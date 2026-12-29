@@ -1,0 +1,164 @@
+{
+  "checked": {
+    "apps": {
+      "Bolt-5.0.0-alpha.14-preview-app-linux-arm64.tar.gz": "24ce1e7b1c24273f3963a7474b10f2a9b3e1f1bb5adfc3fffdade50ecb88cb47",
+      "Bolt-5.0.0-alpha.14-preview-app-linux-x86_64.tar.gz": "0004063e66eeb90c602b4727c0559b9f33a08c4e29c76cac800a7f4cfd2da503",
+      "Bolt-5.0.0-alpha.14-preview-app-macos-universal.tar.gz": "01e4226f0374d24779ac570efd1a2a85ef8c15bfdea7777570f775e8def13280",
+      "Bolt-5.0.0-alpha.14-preview-app-windows-arm64.zip": "4743c36702c37c1cf0c2f6865a75ca965e52674346f2d450740be696ac23d9fd",
+      "Bolt-5.0.0-alpha.14-preview-app-windows-x86_64.zip": "6001bbfdcefcade5bfb76d9373b998715f0a2f4c39984624959c32260dd9896a"
+    },
+    "binary": {
+      "bytes": 9139040,
+      "sha256": "e4fb827a42bcec7b64c055ceacb212d0244b651dd6108256b896b479a34bb783"
+    },
+    "capture": {
+      "executables": [
+        "linux-x86_64",
+        "linux-arm64",
+        "macos-arm64",
+        "macos-x86_64",
+        "windows-x86_64",
+        "windows-arm64"
+      ],
+      "macos_universal": {
+        "bytes": 19190768,
+        "sha256": "0aaa5936973e7f827e19268c5101b0a0614a74bc081d888f8a9c85a5438a8bd7"
+      }
+    },
+    "dist": {
+      "archives": {
+        "Bolt-5.0.0-alpha.14-preview-all.zip": "621ba20db39515369482cf3213da0bde2fff35441dd5e6eace384fefabf9c1fe",
+        "Bolt-5.0.0-alpha.14-preview-linux-arm64.tar.gz": "31da9c9da62c3fe5382cbaf4c4c4dd84b88550fdc1e508ed5be42fe84dd2e100",
+        "Bolt-5.0.0-alpha.14-preview-linux-guest.tar.gz": "8ea6ebdc7dda5be5bd5bdb1f21c65f8ae3a12a6197f042839da63e922b1d37ff",
+        "Bolt-5.0.0-alpha.14-preview-linux-x86_64.tar.gz": "6a71c65786099ed4354eac5b7a512dc7d1b9227d9288fedb47412e71d56e6385",
+        "Bolt-5.0.0-alpha.14-preview-macos-universal.tar.gz": "25729c2695bfc214f7a339322170864cbae16d1d45c7bd2446e8ff8c0313209e",
+        "Bolt-5.0.0-alpha.14-preview-source.zip": "6d06f5a3349e3ba94e6f4d074140e3f55c6f9539873499d929c86d947d3b14bb",
+        "Bolt-5.0.0-alpha.14-preview-windows-arm64.zip": "bb52352cdb4466480c43df49c7f82191106773f78c806c34e75254dfac653fd2",
+        "Bolt-5.0.0-alpha.14-preview-windows-x86_64.zip": "21c6120ae9ced7ada410cf3ef8c278b63168f2f3bc4d998448870260a509887d"
+      },
+      "executables": [
+        "linux-arm64",
+        "linux-x86_64",
+        "macos-x86_64",
+        "macos-arm64",
+        "windows-arm64",
+        "windows-x86_64"
+      ],
+      "metadata": "f45a3e0a5cb49f850a26016da73dd878cb2ab15d6272177824fea6e6c6d556fd",
+      "source_revision": "8e3698e4e94f4811045d173249c0bca47b5fece6"
+    },
+    "inputs": "945ca938bcd98688acc10d49dd35cc33d684398c35293621ffd8c2cf9821d5eb",
+    "llvm": {
+      "cli_zip_sha256": "621ba20db39515369482cf3213da0bde2fff35441dd5e6eace384fefabf9c1fe",
+      "indexed": 23721,
+      "ir_bytes": 1597906582,
+      "ir_zip_sha256": "d6c0333ffb9048a89c42561a2759a005990608a6ce9608dfab1b4fec848382f5",
+      "modules": 589,
+      "report_sha256": "2ba7de7d8398e4b6d2efe3931f68799c2746759c6a1c0e82e539623dc3408755",
+      "verifier_rerun": false
+    }
+  },
+  "evidence_sha256": "faf4e08d312eb4972139e406b1e42b430f37ca6ae0d9e10b145d1c1cff16c814",
+  "live_comparison": false,
+  "not_checked": [
+    "checkout",
+    "cli",
+    "files",
+    "interactive",
+    "local",
+    "prefix",
+    "runtime",
+    "stress",
+    "upgrade",
+    "witness"
+  ],
+  "platform_records": {
+    "builds_sha256": "07b7d807586bfa24387c4413a413163831ae076ce554fbdb79212e4d9b230baa",
+    "checker": "e6206b70a9cd5e0ea309b24d2ce4a8aee117ed44a5bf451113d423c848d917d9",
+    "checker_source": "fd37b51813c5df5091f97cba1ec2d25d27f12f2ddc5f20170ed646cf57ac83ea",
+    "guest_pin": "sha256:76f580fd5647c763898ef52218a465a8bad1916a9db7d72a4ccaa8445c7c4e4f",
+    "records_sha256": "c33860a8ea9970585e02192a260f04af4690bb6a5a2d6947befd17936f2e6e5a",
+    "revision": "00a93578bcead27b3740d873cd817b860ad6263a",
+    "targets": {
+      "linux-arm64": {
+        "bytes": 7676336,
+        "llvm_manifest": "d963e9043c3cb72dcbf802143dfe869241dd127755c567d2dc26798725adb03f",
+        "llvm_modules": 97,
+        "sha256": "e5803fef9d11dd84b835e2e1999ead4be41ea6bdefd9e8cfae118cc6d5fd6ed3",
+        "smoke": {
+          "bh_target": "linux-aarch64",
+          "carrier": "sha256:e43bb54d7965c11dad37e0185c3fa5e151defe6bd75535495d06b672f41025c3",
+          "profile": "compatibility only",
+          "runtime": "Linux 6.12.123-0-virt aarch64"
+        },
+        "target": "aarch64-unknown-linux-musl"
+      },
+      "linux-x86_64": {
+        "bytes": 9139040,
+        "llvm_manifest": "a8be4c57e08771dfc1def6ee71d183e2d6ce49a90ba83a83593e8c1f4b7cd666",
+        "llvm_modules": 98,
+        "sha256": "e4fb827a42bcec7b64c055ceacb212d0244b651dd6108256b896b479a34bb783",
+        "smoke": {
+          "bh_target": "linux-x86_64",
+          "carrier": null,
+          "profile": "native",
+          "runtime": "Linux 6.18.64 x86_64"
+        },
+        "target": "x86_64-unknown-linux-musl"
+      },
+      "macos-arm64": {
+        "bytes": 9016304,
+        "llvm_manifest": "4f168e02cd33841963e103bede5b8e4a0813ad8f89357f681243dcf611eaf30a",
+        "llvm_modules": 95,
+        "sha256": "559d13915177f4dba26f529497558a80b874ca5a898c2af8e05add4503b1a749",
+        "smoke": null,
+        "target": "aarch64-apple-darwin"
+      },
+      "macos-x86_64": {
+        "bytes": 10144728,
+        "llvm_manifest": "d0d30fe946643fa7772c149b9e4b5b76c984ba6d85f56306b59df57bfcc577aa",
+        "llvm_modules": 96,
+        "sha256": "61f8f95de327ca06ad6851415707ddc62a4d41b8bbe57e68ac3605c0c7f968df",
+        "smoke": null,
+        "target": "x86_64-apple-darwin"
+      },
+      "windows-arm64": {
+        "bytes": 7178752,
+        "llvm_manifest": "7fca80d3424695c7063cb643aa5884b07599030bba39deee3ed7c35b8b19991d",
+        "llvm_modules": 102,
+        "sha256": "d38f62bcbe5b738de2a3c507b55af14996a4641a54ac2596291ccb8edd92fa80",
+        "smoke": {
+          "bh_target": "windows-aarch64",
+          "carrier": "sha256:00f192b3578f4c3ec076089055f90ce7e465bda971d3894bb6dc12a63ee38d02",
+          "profile": "compatibility only",
+          "runtime": "wine-10.0 (Debian 10.0~repack-6)"
+        },
+        "target": "aarch64-pc-windows-gnullvm"
+      },
+      "windows-x86_64": {
+        "bytes": 8701440,
+        "llvm_manifest": "1249e3206cdefa104917eed184b1ecbeb845107115db1f16e5edacb79358bc05",
+        "llvm_modules": 101,
+        "sha256": "f12e6560c75474599cb9a3b710a4a398f9b65de1537bc62ffd3ebcbdd06f1256",
+        "smoke": {
+          "bh_target": "windows-x86_64",
+          "carrier": "sha256:9c06bd75343661978b8ae5ffed3a26ca7c7399f519555a326a9407c27de4c124",
+          "profile": "compatibility only",
+          "runtime": "wine-10.7"
+        },
+        "target": "x86_64-pc-windows-gnu"
+      }
+    },
+    "tools": {
+      "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+      "cargo_zigbuild": "cargo-zigbuild 0.25.1",
+      "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+      "zig": "0.14.1"
+    }
+  },
+  "production_ready": false,
+  "profile": "unsigned checkpoint preview",
+  "publisher_authenticated": false,
+  "schema": "bolt.release-check/2",
+  "version": "5.0.0-alpha.14"
+}
