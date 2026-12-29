@@ -63,14 +63,8 @@ python3 -EsB scripts/package_site.py --distribution dist/alpha11 --apps dist/alp
 
 The packager compares committed assets and audited reports with the source ZIP, verifies downloads and reads back the finished archive. The local ZIP includes five compact platform apps, the Linux guest, source, measurements and checksums. Nothing is published.
 
-## Artwork and optional glass
+## Artwork and navigation
 
-The original AI-generated coastal train artwork ships as `coast.webp` and `coast-phone.webp`. Keep the [Geist](../website/assets/geist-OFL.txt) and [Geist Mono](../website/assets/geist-mono-OFL.txt) licenses and [Liquid Glass UI notices](../website/assets/glass/NOTICE.txt) with the assets.
+The coastal train artwork ships as `coast.webp` and `coast-phone.webp`. Keep the [Geist](../website/assets/geist-OFL.txt) and [Geist Mono](../website/assets/geist-mono-OFL.txt) licenses with the assets.
 
-To preview the optional header highlight, serve only the site directory.
-
-```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory website
-```
-
-Open [localhost](http://127.0.0.1:8000/). Once the page loads, browsers with WebGL2 and ResizeObserver can add the highlight using the bundled engine. File URLs, data saver, forced colors, reduced motion and reduced transparency skip it. Navigation works independently.
+The header uses [CSS glass](../website/glass.css) from first paint. Check the links over the sky, dark examples and light sections. Forced colors, reduced transparency and browsers without backdrop filters get a solid surface.

@@ -65,7 +65,6 @@ img, svg { display: block; }
   display: flex; align-items: center;
 }
 
-/* The real navigation and all of its controls work before the glass overlay loads. */
 .site-header { position: fixed; inset: 0 0 auto; z-index: 20; pointer-events: none; padding: 17px 0; }
 .header-inner {
   position: relative;
@@ -78,21 +77,25 @@ img, svg { display: block; }
   pointer-events: auto;
   padding: 8px 10px 8px 21px;
   border-radius: 34px;
-  background: #effaffb3;
-  border: 1px solid #ffffff7d;
-  box-shadow: 0 3px 16px #0a334708, inset 0 1px #ffffff48;
-  transition: background-color var(--ease), box-shadow var(--ease), border-color var(--ease);
+  --glass-tint: #ffffff96;
+  --glass-edge: #ffffffa6;
+  --glass-light: #ffffff59;
+  --glass-brightness: 1.08;
 }
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .header-inner {
-    background-color: #edfbff5c;
-    -webkit-backdrop-filter: blur(20px) saturate(145%);
-    backdrop-filter: blur(20px) saturate(145%);
+/* Clear over the sky, with enough light under the links over dark terminals.
+   Without scroll timelines the higher-contrast tint works at every position. */
+@supports (animation-timeline: scroll()) and (animation-range: 0px 96px) and (backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-motion: no-preference) and (not (prefers-reduced-transparency: reduce)) and (forced-colors: none) {
+    .header-inner {
+      animation: sky-tint linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 96px;
+    }
+    @keyframes sky-tint {
+      from { background-color: #ffffff1a; }
+      to { background-color: var(--glass-tint); }
+    }
   }
-}
-.site-header.raised .header-inner, .header-inner:has([aria-expanded=true]) {
-  background-color: #fffefaee; border-color: #fffefacc;
-  box-shadow: 0 6px 24px #10294212, 0 1px 4px #10294205, inset 0 1px #fff;
 }
 .brand { gap: 8px; justify-self: start; font-size: 27px; line-height: 1; font-weight: 715; letter-spacing: -.055em; }
 .brand img { filter: drop-shadow(0 2px 2px #9b330d19); }
@@ -288,7 +291,6 @@ img, svg { display: block; }
 .advance:focus-visible, .scene:focus-visible { outline-color: #c6e8ff; }
 .scene:focus-visible { outline-offset: -5px; }
 .terminal:not(:has([role=tabpanel])) .scene + .scene { border-top: 1px solid #ffffff33; }
-.demo-note { margin: 24px 0 0 auto; width: 62.36%; color: var(--quiet); font-size: 14px; letter-spacing: -.01em; }
 .case {
   margin-top: clamp(40px, 4.2vw, 70px); display: flex; align-items: center; gap: 18px; padding: 24px 28px;
   background-color: #f1f5f8; border-radius: 20px; color: var(--quiet); letter-spacing: -.019em;
@@ -351,7 +353,6 @@ img, svg { display: block; }
 /* The open link also covers the screenshot. The download stays separate. */
 #screenshots a[target]::before { content: ""; position: absolute; inset: 0 0 auto; aspect-ratio: var(--ratio); cursor: zoom-in; }
 #screenshots a[target] .ico { transform: rotate(-45deg); }
-#screen-note { margin-top: 10px; font-size: 14px; color: var(--quiet); text-wrap: pretty; }
 @media (max-width: 690px), (min-width: 821px) and (max-width: 1180px) {
   #screenshots { --ratio: 534 / 504; }
   .shot-desktop { display: none; }
@@ -483,7 +484,6 @@ footer .brand { font-size: 23px; margin-right: auto; }
   .play, .get { font-size: 15px; }
   .sample { width: min(48vw, 470px); }
   .demo-grid { gap: 5%; }
-  .demo-note { width: 63.6%; }
   .case { gap: 14px; padding: 21px 22px; }
   .case strong { display: block; }
 }
@@ -494,7 +494,6 @@ footer .brand { font-size: 23px; margin-right: auto; }
   .hero picture img { object-position: 74% bottom; }
   .sample { font-size: 13px; width: 49vw; }
   .demo-grid { gap: 4%; }
-  .demo-note { width: 65%; }
   .workflow-grid { gap: 4%; }
   .rules article { grid-template-columns: 24px minmax(0, 1fr); gap: 7px 12px; }
   .rules svg { width: 24px; }
@@ -542,7 +541,6 @@ footer .brand { font-size: 23px; margin-right: auto; }
   .stops a .ico { width: 18px; height: 18px; }
   .terminal { --size: 15px; --pad: 25px; }
   .scene { min-height: 420px; padding-top: 22px; }
-  .demo-note { margin-top: 22px; width: 100%; }
   .case { padding: 20px; display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; }
   .case-mark { grid-row: span 2; }
   .case > span:last-child { margin-left: 0; }
@@ -656,7 +654,6 @@ footer .brand { font-size: 23px; margin-right: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .site-header .header-inner { background: var(--paper); }
   .sample { background: #11273e; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 @media (forced-colors: active) {

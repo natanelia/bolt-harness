@@ -1,18 +1,26 @@
-/* The header stays readable before the first paint and without a GPU.
-   Only the engine's highlights mix with the native, live backdrop. */
-.header-inner { isolation: isolate; }
-.nav-glass {
-  position: absolute;
-  display: block;
-  z-index: -1;
-  pointer-events: none;
-  opacity: .58;
-  mix-blend-mode: screen;
-  border-radius: inherit;
+/* One surface from first paint. Each page supplies a readable solid fallback. */
+.header-inner {
+  background: var(--surface);
+  border: 1px solid var(--glass-edge);
+  box-shadow: inset 0 1px 1px var(--glass-light), inset 0 -1px 2px #fff2,
+              0 4px 16px #1034560c, 0 1px 3px #0c35500a;
 }
-@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .nav-glass { display: none; }
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .header-inner {
+    background: linear-gradient(165deg, var(--glass-light), transparent 29%, transparent 75%, #ffffff14),
+                var(--glass-tint);
+    -webkit-backdrop-filter: blur(18px) saturate(160%) brightness(var(--glass-brightness));
+    backdrop-filter: blur(18px) saturate(160%) brightness(var(--glass-brightness));
+  }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .header-inner { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .header-inner {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+}
+@media (forced-colors: active) {
+  .header-inner { border-color: CanvasText; }
 }

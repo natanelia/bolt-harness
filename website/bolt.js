@@ -1,12 +1,6 @@
 (() => {
   "use strict";
 
-  // Keep the artwork visible at the top. Scrolling adds a contrast layer under the same links.
-  const header = document.querySelector(".site-header");
-  const background = () => header.classList.toggle("raised", window.scrollY > 24);
-  background();
-  window.addEventListener("scroll", background, {passive: true});
-
   // Only real release links in the platform list can become the primary download.
   const links = Array.from(document.querySelectorAll(".systems a[data-os][download]"));
   const button = document.getElementById("choose");

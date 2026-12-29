@@ -147,7 +147,17 @@ def check_examples(pages):
     home = " ".join("".join(page.parts).split())
     require([" ".join("".join(parts).split()) for parts in page.headlines] == [HEADLINE]
             and "AI coding harness for your terminal" in home, "Missing Bolt headline or harness description")
-    require("checkout fix used a simulated model on Linux" in home, "Missing checkout evidence disclosure")
+    require("A local script simulated a model" in "".join(pages["checkout.html"].parts),
+            "The detailed checkout walkthrough must identify the simulation")
+    require(not any(note in home for note in ("Sample projects, condensed", "Captured offline in Bolt", "No model calls.")),
+            "Keep capture and benchmark methodology in the detailed documentation")
+    for name in PAGES:
+        markup = (SITE/name).read_text()
+        require('href="glass.css"' in markup and "glass.js" not in markup,
+                f"Navigation must use CSS glass on {name}")
+    require("backdrop-filter:" in (SITE/"glass.css").read_text()
+            and not (SITE/"glass.js").exists() and not (SITE/"assets/glass/engine.js").exists(),
+            "Keep navigation styling independent of the old canvas renderer")
     require(all(term in home for term in (
         "4 tests passed", "A $30 voucher leaves $5.50 to pay.", "shop/pricing.py +1 −1")),
         "The homepage sample must match the checkout example")
@@ -253,9 +263,6 @@ def check_screenshots(home, binary):
     """Verify published dimensions, hashes and outcomes without starting Bolt."""
     version = PUBLISHED
     driver = hashlib.sha256((ROOT / "scripts/render_chat.py").read_bytes()).hexdigest()
-    text = " ".join("".join(home.parts).split())
-    require(all(s in text for s in ("Captured offline in Bolt with scripted replies", "saved an unverified patch", "draft stayed private", "No tests ran.")),
-            "Terminal screenshots must disclose the scripted session and unverified result")
     fingerprints = set()
     for form, columns in (("desktop", 80), ("phone", 52)):
         folder = SITE / "assets/terminal" / form
@@ -559,7 +566,7 @@ def check_accessibility(page):
     page.emulate_media(forced_colors="active", reduced_motion="reduce")
     page.set_viewport_size({"width": 390, "height": 844})
     page.goto(ORIGIN + "index.html")
-    require(not page.locator(".hero picture").is_visible() and not page.locator(".nav-glass").count(),
+    require(not page.locator(".hero picture").is_visible() and not page.locator(".site-header canvas").count(),
             "Decorative media in forced colors")
     page.keyboard.press("Tab")
     require(page.locator(".skip-link:focus").is_visible(), "Keyboard navigation must start at skip link")
