@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#c9eafb">
   <title>Bolt · AI coding harness for your terminal</title>
-  <meta name="description" content="Give your model a coding task in your terminal. Bolt finds the code, edits across files and shows the diff and test results. Connect ChatGPT, Amazon Bedrock or a local model.">
+  <meta name="description" content="Run coding agents side by side in your terminal. Bolt starts in milliseconds and leaves memory for your editor, tests and builds.">
   <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
   <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
@@ -53,8 +53,14 @@
         </picture>
       </div>
       <div class="bound">
-        <h1 id="headline">Your model,<br>ready to code.</h1>
-        <p>Bolt is a lightweight AI coding harness for your terminal. Pair it with ChatGPT, Amazon Bedrock, or a local model to fix bugs and build features.</p>
+        <h1 id="headline">More agents.<br>Less RAM.</h1>
+        <p>Bolt is an AI coding harness for your terminal. Fix a bug in one tab while another agent reviews a diff.
+          <a class="launch-proof" href="measurements.html#open-chats" aria-label="See Linux startup and memory benchmarks">
+            <span><b>2.65 MiB</b>10 idle chats combined</span>
+            <span><b>0.58 ms</b>to first prompt</span>
+            <span class="proof-link">Linux medians <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></span>
+          </a>
+        </p>
         <div class="hero-actions">
           <div class="get">
             <a id="download-now" href="#download" aria-describedby="preview-build"><svg class="ico" aria-hidden="true"><use href="#down"/></svg><span>Get Bolt</span></a>

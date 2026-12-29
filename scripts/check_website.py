@@ -16,7 +16,7 @@ SITE = ROOT / "website"
 PUBLISHED = "5.0.0-alpha.14"
 INSTALLER = f"Bolt-{PUBLISHED}-macos-universal.pkg"
 PAGES = ("index.html", "measurements.html", "checkout.html")
-HEADLINE = "Your model, ready to code."
+HEADLINE = "More agents. Less RAM."
 EXAMPLES = (("find", "checkout", "A", "Fix a bug"),
             ("fix", "catalog", "Let", "Build a feature"),
             ("review", "web", "Why", "Explore code"))
@@ -131,6 +131,28 @@ def downloads(names, required):
                 digest.update(block)
         require(sums.get(name) == digest.hexdigest(), f"Missing or wrong SHA-256 for {name}")
     print(f"Matched {len(names)-1} staged downloads to SHA256SUMS.")
+
+
+def check_open_chats():
+    raw = (SITE/"assets/open-chats.txt").read_bytes()
+    data = json.loads(raw)
+    releases = json.loads((ROOT/"evidence/alpha14/downloads/gate-replay.json").read_bytes())
+    samples = data["samples"]
+    require(data["version"] == PUBLISHED and data["binary"] in json.dumps(releases)
+            and data["driver"] == hashlib.sha256((ROOT/"scripts/bench_open_chats.py").read_bytes()).hexdigest()
+            and len(samples) == 100 and all(len(r["ten_kib"]) == 10 for r in samples),
+            "Invalid open-chat benchmark provenance or sample count")
+    home = (SITE/"index.html").read_text()
+    table = (SITE/"measurements.html").read_text().split('id="open-chats"', 1)[1].split("</section>", 1)[0]
+    for values, unit, scale, hero in (
+        ([r["prompt_ns"] for r in samples], "ms", 1e6, True),
+        ([r["solo_kib"] for r in samples], "MiB", 1024, False),
+        ([sum(r["ten_kib"]) for r in samples], "MiB", 1024, True),
+    ):
+        values.sort()
+        median, tail = (f"{values[i]/scale:.2f} {unit}" for i in (49, 94))
+        require(values[0] > 0 and f"<td>{median}</td><td>{tail}</td>" in table
+                and (not hero or f"<b>{median}</b>" in home), "Stale open-chat figure")
 
 
 def check_examples(pages):
@@ -318,6 +340,7 @@ def static_checks(require_downloads, binary=None):
             if url.fragment:
                 require(path in pages and unquote(url.fragment) in pages[path].ids,
                         f"Missing anchor linked from {name}: {link}")
+    check_open_chats()
     check_examples({name: pages[name] for name in PAGES})
     guide = "".join(pages["bedrock.html"].parts)
     require(all(x in guide for x in ("/login bedrock", "AWS profile", "SSO", "hidden prompt",
