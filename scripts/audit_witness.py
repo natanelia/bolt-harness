@@ -30,9 +30,9 @@ def witness_check(release, path, dist):
                       probe=dict(route="guest", fixture="lanes", inference=False, guest_verified=True,
                                  entitlement="unknown"), elapsed_us=elapsed, first_eligible_us=first,
                       **{k: approved[k] for k in keys}), "installed guest probe")
-    # The .10 captures used the previous peer. The .11 peer must match
+    # The .10 captures used the previous peer. The .11 and .12 peer must match
     # the current input bytes, including when checked inside a distribution.
-    require(release.version in ("5.0.0-alpha.10", "5.0.0-alpha.11"), "Unknown lane study")
+    require(release.version in ("5.0.0-alpha.10", "5.0.0-alpha.11", "5.0.0-alpha.12"), "Unknown lane study")
     selection = offline.expected(release.linux["sha256"], None)["agent-addons.json"]
     checksum = archived10.recorder if release.version == "5.0.0-alpha.10" else offline.sha
     selection["inputs"] = {name: checksum(ROOT / name) for name in offline.INPUTS}
@@ -43,7 +43,7 @@ def witness_check(release, path, dist):
     if bundled:
         require(all(dist.common.get(release.series + k) == v for k, v in files.items()),
                 "Packaged lane records differ")
-        if release.version == "5.0.0-alpha.11":
+        if release.version in ("5.0.0-alpha.11", "5.0.0-alpha.12"):
             require(all(dist.common.get(k) == v for k, v in selection["inputs"].items()),
                     "Packaged add-on drivers differ")
     return dict(sha256=sha(encode(files)), bundled=bool(bundled), checker=index["checker"],

@@ -8,6 +8,7 @@ import re
 
 import archived10
 import check_release11
+import check_release12
 import audit_platforms as platforms
 import audit_platforms8 as alpha8
 import check_lanes as lanes
@@ -58,11 +59,15 @@ def context(root, binary):
     archived8 = location == alpha8.LAB / "lanes"
     archived9 = location == ROOT / "evidence/alpha9/lanes"
     newer = not (historical or archived8 or archived9)
+    saved12 = (newer and report["binary"] == check_release12.EXECUTABLE
+               and platforms.version_at(ROOT) != check_release12.VERSION)
     saved11 = (newer and report["binary"] == check_release11.EXECUTABLE
                and platforms.version_at(ROOT) != check_release11.VERSION)
     saved10 = newer and report["binary"] == archived10.LINUX
-    if archived9 or saved10 or saved11:
-        if saved11:
+    if archived9 or saved10 or saved11 or saved12:
+        if saved12:
+            version, sources = 12, check_release12.input_files()
+        elif saved11:
             version, sources = 11, check_release11.input_files()
         elif saved10:
             from check_release10 import receipt_inputs
