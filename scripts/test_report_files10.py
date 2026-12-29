@@ -19,6 +19,16 @@ class FileStudy(TestCase):
         cls.pins = report.releases(cls.release)
         cls.raw = list(Capture(cls.folder / report.TREE).records())
 
+    def test_latest_trial_uses_its_immediate_predecessor(self):
+        import check_release11
+        import check_release12
+        current = check_release12.records()
+        pins = report.releases(current)
+        self.assertEqual(pins["control"]["sha256"], check_release11.EXECUTABLE)
+        self.assertEqual(pins["trial"]["sha256"], check_release12.EXECUTABLE)
+        with self.assertRaises(ValueError):
+            report.earlier.bind(self.head, pins)
+
     def test_recorded_comparison_has_one_parallel_condition(self):
         with mock.patch("subprocess.Popen", side_effect=AssertionError("Unexpected executable")):
             result = report.replay(self.release)

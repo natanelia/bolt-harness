@@ -222,6 +222,16 @@ class Lab(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Wrong size"):
             lab.registration(dict(lab.ALPHA11, bytes=1), 1)
 
+    def test_alpha12_linux_identity_in_every_header(self):
+        from check_release12 import VERSION, EXECUTABLE
+        self.assertEqual(lab.ALPHA12["sha256"], EXECUTABLE)
+        for name in lab.DRIVERS:
+            data = lab.expected(name, lab.ALPHA12, 1)
+            actual = data["binaries"]["bolt"]["version"] if name == "commands" else data["versions"]["bolt"]
+            self.assertEqual(actual, "bh " + VERSION)
+        with self.assertRaisesRegex(ValueError, "Wrong size"):
+            lab.registration(dict(lab.ALPHA12, bytes=1), 1)
+
     def test_cannot_relabel_historical_bolt(self):
         with self.assertRaises(ValueError):
             lab.registration(lab.header("terminal")["binaries"]["bolt"], 100)

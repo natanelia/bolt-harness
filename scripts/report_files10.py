@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay alpha.10 or alpha.11 file workloads including the opt-in, three-reader trial."""
+"""Replay alpha.10 through alpha.12 file workloads including the opt-in, three-reader trial."""
 import argparse
 import json
 from pathlib import Path
@@ -15,12 +15,17 @@ TREE = "find-4096-8192.jsonl"
 def releases(release):
     from bench_typing10 import CONTROL_SHA256
     import check_release10 as base
-    if release.version == "5.0.0-alpha.11":
-        import check_release11 as current
+    if release.version in ("5.0.0-alpha.11", "5.0.0-alpha.12"):
+        import check_release11
+        import check_release12
+        if release.version == check_release12.VERSION:
+            current, old = check_release12, check_release11.records()
+            require(old.linux["sha256"] == check_release11.EXECUTABLE, "Unexpected alpha.11 control")
+        else:
+            current, old = check_release11, base.records(base.LAB, base.LAB / "inputs.json.gz")
+            require(old.linux["sha256"] == base.archived10.LINUX, "Unexpected alpha.10 control")
         require(release.version == current.VERSION and release.linux["sha256"] == current.EXECUTABLE,
-                "Unexpected alpha.11 controller")
-        old = base.records(base.LAB, base.LAB / "inputs.json.gz")
-        require(old.linux["sha256"] == base.archived10.LINUX, "Unexpected alpha.10 control")
+                "Unexpected trial controller")
         return dict(control=dict(version=old.version, checker=old.checker, **old.linux),
                     trial=dict(version=release.version, checker=release.checker, **release.linux))
     require(release.version == base.VERSION, "Choose a supported controller")
@@ -68,12 +73,15 @@ if __name__ == "__main__":
     import check_release10
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--records", type=Path)
-    parser.add_argument("--alpha11", action="store_true", help="Compare alpha.11 with the packaged alpha.10 control")
+    versions = parser.add_mutually_exclusive_group()
+    versions.add_argument("--alpha12", action="store_true", help="Compare alpha.12 with the packaged alpha.11 control")
+    versions.add_argument("--alpha11", action="store_true", help="Compare alpha.11 with the packaged alpha.10 control")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
         import check_release11
-        reader = check_release11 if args.alpha11 else check_release10
+        import check_release12
+        reader = check_release12 if args.alpha12 else check_release11 if args.alpha11 else check_release10
         current = reader.records(args.records or reader.LAB)
         check_release10.cli_check(current, current.path / "cli", None)
         report = replay(current)

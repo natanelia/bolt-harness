@@ -20,7 +20,7 @@ RECORDS = {
     ),
     "scripts/revision3_cli.py": (
         "8a7623b6ebddf4d1b0006fa5efd84dee3d17f38b7bcfcb22018de8136ff6af7b",
-        "669fd1ae103417d12fe4fa5c40c169740fa4d0663fd43affe8d21f12eb71540f",
+        "09098af12fde133dd81b6672ec7db5ac6507d26f76b892a01591e0e4166b7cda",
     ),
     "integrations/local/peer.py": (
         "8de03fc7cefc941ef758c63cf29e81221b050399ec6dece1e884ddfb63428d3a",

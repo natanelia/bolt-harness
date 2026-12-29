@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pinned offline CLI lab for Bolt alpha.10 and alpha.11. Reuse the recorded launchers and their independent oracles."""
+"""Pinned offline CLI lab for Bolt alpha.10 through alpha.12. Reuse the recorded launchers and their independent oracles."""
 import argparse
 from contextlib import contextmanager, redirect_stdout
 from copy import deepcopy
@@ -13,6 +13,7 @@ import stat
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
 import archived10
+import archived11
 import bench_cli as cli
 import bench_first_screen as tty
 import bench_read_task as read
@@ -24,6 +25,7 @@ from compare_phases import elapsed, summarize
 SCHEMA = "bolt.offline-cli/1"
 VERSION = "bh 5.0.0-alpha.10"
 ALPHA11 = {"sha256": "4b37dfe0025b18390e16cf92760b9e16502f52df1f2b61ee340c7e80d0e2e4fe", "bytes": 8829376}
+ALPHA12 = {"sha256": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4", "bytes": 8883392}
 ARCHIVE = HERE.parents[1] / "evidence/alpha9/cli"
 # Only read pinned identity headers. Historic samples never enter a new result.
 HEADERS = {
@@ -102,6 +104,9 @@ def header(name):
 def candidate_version(binary):
     # Never infer a new version from a recorded label. All five streams
     # must independently match the version for this executable identity.
+    if binary["sha256"] == ALPHA12["sha256"]:
+        require(binary == ALPHA12, "Wrong size for the alpha.12 executable")
+        return "bh 5.0.0-alpha.12"
     if binary["sha256"] == ALPHA11["sha256"]:
         require(binary == ALPHA11, "Wrong size for the alpha.11 executable")
         return "bh 5.0.0-alpha.11"
@@ -236,9 +241,26 @@ def capture(binary, stage, codex, directory, rounds):
     except BaseException as error:
         # Never store child stderr, external paths, provider data or raw exception text.
         trace = error.__traceback__
-        while trace.tb_next:
+        calls, case = [], {}
+        while True:
+            frame = trace.tb_frame
+            # A shared require() line alone cannot identify the failed check.
+            # Record only source positions and bounded benchmark coordinates.
+            if frame.f_globals.get("__name__") in {mod.__name__ for mod in DRIVERS.values()}:
+                calls.append({"module": Path(frame.f_code.co_filename).name, "line": trace.tb_lineno})
+            if frame.f_code is cli.benchmark.__code__:
+                fields = frame.f_locals
+                for key, choices in (("arm", cli.ARMS), ("flag", cli.FLAGS)):
+                    if type(fields.get(key)) is str and fields[key] in choices:
+                        case[key] = fields[key]
+                for key in ("cycle", "position"):
+                    if type(fields.get(key)) is int and 0 <= fields[key] <= 500:
+                        case[key] = fields[key]
+            if not trace.tb_next:
+                break
             trace = trace.tb_next
         save(directory/"failure.json", dict(stage=current, kind=type(error).__name__, completed=completed,
+                                            calls=calls[-4:], case=case,
                                             module=Path(trace.tb_frame.f_code.co_filename).name,
                                             line=trace.tb_lineno))
         raise
@@ -340,7 +362,12 @@ def audit(directory, rounds, binary=None):
     plan = read_record(directory/"plan.json")
     archived = (plan["candidate"]["sha256"] == archived10.LINUX
                 and plan["drivers"][HERE.name] == archived10.pinned(HERE))
-    require(cli.encode(plan) == cli.encode(registration(plan["candidate"], rounds, archived=archived))
+    reviewed = registration(plan["candidate"], rounds, archived=archived)
+    if plan["candidate"] == ALPHA11 and plan["drivers"][HERE.name] != reviewed["drivers"][HERE.name]:
+        # Only this driver changed since .11. The other inputs and the
+        # executable identity still have to match the recorded plan.
+        reviewed["drivers"][HERE.name] = archived11.recorder(HERE)
+    require(cli.encode(plan) == cli.encode(reviewed)
             and (not binary or cli.pinned(binary) == plan["candidate"]), "Changed candidate, drivers or profile")
     terminal = read_record(directory/"receipt.json")
     completed = hashes(directory)

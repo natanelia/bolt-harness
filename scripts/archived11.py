@@ -6,6 +6,10 @@ Use this table only for replay of alpha.11. Captures identify their own code.
 from recorded_reader import verified
 
 RECORDS = {
+    "scripts/revision3_cli.py": (
+        "669fd1ae103417d12fe4fa5c40c169740fa4d0663fd43affe8d21f12eb71540f",
+        "09098af12fde133dd81b6672ec7db5ac6507d26f76b892a01591e0e4166b7cda",
+    ),
     # alpha.12 adds explicit Sandboxed and managed permission display checks.
     "scripts/check_chat_goal.py": (
         "9b7df9bc975e9517fbf8657ee5fa0ce7a65a4a310ded13e6f6b4e12518876556",
