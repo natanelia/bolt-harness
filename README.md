@@ -10,7 +10,9 @@
 
 ## Start a chat
 
-**Unsigned preview.** [Verify and extract the app for your OS](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Open a terminal there and run `./bh` on Linux or macOS, or `.\bh.exe` in Windows PowerShell. [Build from source](#choose-a-build)
+**On macOS** use the [universal Mac installer](docs/MAC_INSTALLER.md) for Apple Silicon or Intel. Launch `bh` from your project in Terminal. This preview is unsigned and unnotarized, so macOS may block it.
+
+**Portable preview.** [Verify and extract the app for your OS](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Open a terminal there and run `./bh` on Linux or macOS, or `.\bh.exe` in Windows PowerShell. [Build from source](#choose-a-build)
 
 ### Find a bug without signing in
 
@@ -85,7 +87,7 @@ Isolated Python, JavaScript and TypeScript checks require the [separate Linux x8
 | --- | --- |
 | Sign in with ChatGPT | `/login status` checks local state. [Profiles, browser sign-in and troubleshooting](docs/CHATGPT.md) |
 | Run a local model | Start the [local peer](integrations/local/README.md) separately on Linux or macOS. Select it with `--provider local --local-profile PATH`. |
-| Use Amazon Bedrock | Supply a short-lived [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) through `AWS_BEARER_TOKEN_BEDROCK`. `--provider bedrock --region REGION --model ID --allow-metered` authorizes billable inference. [Shared budget estimates](docs/BEDROCK_BUDGET.md) cannot cap the invoice. |
+| Use Amazon Bedrock | [Start a Bedrock chat](docs/BEDROCK_START.md) with a short-lived [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) through `AWS_BEARER_TOKEN_BEDROCK`. `--provider bedrock --region REGION --model ID --allow-metered` authorizes billable inference. [Shared budget estimates](docs/BEDROCK_BUDGET.md) cannot cap the invoice. |
 | Bring project conventions | Select a reviewed [skill](docs/SKILLS.md) with `/skill PATH`. `/help-level guided` enables extra guidance. [How Bolt adapts](docs/LEARNING.md) |
 | Give the agent a reusable lookup | [Extensions](docs/EXTENSIONS.md) name read-only programs. [Code Mode](docs/CODE_MODE.md) combines several lookups in one model turn. [Try all four add-ons](docs/ADDONS.md) |
 | Connect other tools | [Use a local MCP tool in Bolt](docs/MCP_CLIENT.md) or [use Bolt from another client](docs/MCP_QUICKSTART.md). [Connect an existing Codex conversation](docs/CODEX.md) |
