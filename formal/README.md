@@ -4,6 +4,10 @@ The [private sibling model](sibling/README.md) checks how a new turn selects fil
 
 Bolt's TLA+ models describe decisions the harness makes even when a model returns invalid or misleading output. Run the same specifications with the locked `tla-ts` package and, optionally, the Java TLC checker.
 
+## Switching an Amazon Bedrock connection
+
+[Bedrock sign-in](bedrock-login/README.md) checks account selection, cancellation and permission before the first request and a follow-up. Both engines explored 292 distinct states and detected all 13 deliberate errors.
+
 ## Sandboxed access across folders
 
 [The session navigation model](session-open/README.md) checks selection during a reorder, loss of the confirmation message and changes to project identity or policy. It covers both the earlier and corrected order of these operations.
