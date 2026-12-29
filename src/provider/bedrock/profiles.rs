@@ -45,6 +45,22 @@ impl Files {
 
     pub fn read(&self, project: &Path) -> Result<Profiles> {
         let mut result = Profiles::default();
+        result.stamp = self.visit(project, |text, shared| result.parse(text, shared))?;
+        Ok(result)
+    }
+
+    // Freshness requires the exact same file bytes. Recheck them without
+    // allocating another full table of credentials for every tool call.
+    pub(super) fn fingerprint(&self, project: &Path) -> Result<[u8; 32]> {
+        self.visit(project, |_, _| Ok(()))
+    }
+
+    fn visit(
+        &self,
+        project: &Path,
+        mut visitor: impl FnMut(&str, bool) -> Result<()>,
+    ) -> Result<[u8; 32]> {
+        let mut stamp = [0u8; 32];
         for (file, shared) in [(&self.config, false), (&self.credentials, true)] {
             if !file.is_absolute() {
                 return Err(unsafe_file());
@@ -57,16 +73,26 @@ impl Files {
             let bytes =
                 source::private_credentials(file, project, MAX_FILE).map_err(|_| unsafe_file())?;
             let text = std::str::from_utf8(&bytes).map_err(|_| invalid())?;
-            result.parse(text, shared)?;
+            stamp = crate::problem::digest_bytes(
+                "bolt.aws.files/1",
+                &[
+                    &stamp,
+                    &[u8::from(shared)],
+                    file.as_os_str().as_encoded_bytes(),
+                    &bytes,
+                ],
+            );
+            visitor(text, shared)?;
         }
-        Ok(result)
+        Ok(stamp)
     }
 }
 
 #[derive(Default)]
 pub(crate) struct Profiles {
     pub entries: BTreeMap<String, Profile>,
-    pub plugins: bool,
+    restricted: bool,
+    pub(super) stamp: [u8; 32],
 }
 type Fields = BTreeMap<String, Zeroizing<String>>;
 #[derive(Default)]
@@ -110,8 +136,11 @@ impl Profiles {
                     .filter(|(_, end)| end.trim().is_empty() || end.trim().starts_with(['#', ';']))
                     .map(|(s, _)| s.trim())
                     .ok_or_else(invalid)?;
-                if matches!(section_name, "plugins" | "cli_plugins") {
-                    self.plugins = true;
+                if matches!(
+                    section_name.to_ascii_lowercase().as_str(),
+                    "plugins" | "cli_plugins"
+                ) {
+                    self.restricted = true;
                 }
                 let name = if shared || section_name == "default" {
                     Some(section_name)
@@ -137,6 +166,23 @@ impl Profiles {
                     section = Some(name);
                 }
                 continue;
+            }
+            // The external CLI sees the complete files and may understand
+            // more INI dialects. Do not run it on executables, plugins,
+            // custom trust roots, endpoint overrides or command history.
+            if let Some((key, _)) = line.split_once(['=', ':'])
+                && matches!(
+                    key.trim().to_ascii_lowercase().as_str(),
+                    "credential_process"
+                        | "credential_source"
+                        | "web_identity_token_file"
+                        | "cli_history"
+                        | "ca_bundle"
+                        | "endpoint_url"
+                        | "cli_legacy_plugin_path"
+                )
+            {
+                self.restricted = true;
             }
             let Some(name) = section else {
                 continue;
@@ -185,6 +231,48 @@ impl Profiles {
         }
         Ok(())
     }
+    pub(super) fn assert_current(&self, files: &Files, base: &Path) -> Result<()> {
+        if files.fingerprint(base)? != self.stamp {
+            return Err(super::changed_key());
+        }
+        Ok(())
+    }
+    pub(super) fn allow_helper<'a>(&'a self, name: &'a str) -> Result<Option<&'a str>> {
+        let unsupported = || {
+            Problem::blocked(
+                "This profile needs a custom or interactive AWS helper. Choose a standard SSO or key profile, or enter a Bedrock API key.",
+            )
+        };
+        if self.restricted || !valid_name(name) {
+            return Err(unsupported());
+        }
+        let mut active = name;
+        let mut entry = self.get(name)?;
+        let selected = entry.kind();
+        if !matches!(selected, Kind::Role | Kind::Sso | Kind::Login) {
+            return Err(unsupported());
+        }
+        for _ in 0..8 {
+            if entry.field("mfa_serial").is_some() {
+                return Err(unsupported());
+            }
+            match entry.kind() {
+                Kind::Keys | Kind::Login => return Ok(None),
+                Kind::Sso => return Ok(Some(active)),
+                Kind::Role if entry.field("role_arn").is_some() => {
+                    let source = entry
+                        .field("source_profile")
+                        .filter(|s| valid_name(s))
+                        .ok_or_else(unsupported)?;
+                    active = source;
+                    entry = self.get(source)?;
+                }
+                _ => return Err(unsupported()),
+            }
+        }
+        Err(unsupported())
+    }
+
     pub fn get(&self, name: &str) -> Result<&Profile> {
         self.entries.get(name).ok_or_else(||provider_error(
             "AWS profile unavailable. Check ~/.aws/config or ~/.aws/credentials, or choose another profile in /login bedrock."))
@@ -298,6 +386,17 @@ mod tests {
         assert_eq!(keys.session.unwrap().as_str(), "unexpired-test-token");
         assert!(p.get("unmixed").unwrap().resolve().is_err());
         assert!(p.get("Dev").is_err());
+    }
+    #[test]
+    fn helper_is_scoped_to_supported_profile_chains() {
+        let mut p = Profiles::default();
+        p.parse("[profile prod]\nsource_profile=dev\nrole_arn=one\n[profile dev]\nsso_session=team\n[profile loop]\nrole_arn=two\nsource_profile=loop\n",false).unwrap();
+        assert_eq!(p.allow_helper("prod").unwrap(), Some("dev"));
+        assert_eq!(p.allow_helper("dev").unwrap(), Some("dev"));
+        assert!(p.allow_helper("loop").is_err());
+        p.parse("[profile plugin]\ncredential_process : external", false)
+            .unwrap();
+        assert!(p.allow_helper("prod").is_err());
     }
     #[test]
     fn reject_ambiguous_settings_and_unsafe_inputs() {

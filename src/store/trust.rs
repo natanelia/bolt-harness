@@ -1,7 +1,7 @@
 //! A local preference for ordinary interactive chat. The project supplies
 //! neither the preference nor the authority to expand the provider's rights.
 use super::*;
-use crate::provider::{Route, chatgpt, local};
+use crate::provider::{Route, bedrock, chatgpt, local};
 
 const MAX: usize = 128;
 
@@ -48,6 +48,11 @@ pub(crate) fn revoke(state: Option<&Path>, base: &Path) -> Result<bool> {
 enum Target {
     ChatGpt(String, String, chatgpt::Registration),
     Local(local::Plan),
+    Bedrock(
+        bedrock::Method,
+        Box<bedrock::Plan>,
+        Box<bedrock::CredentialPin>,
+    ),
 }
 
 #[derive(PartialEq)]
@@ -58,6 +63,8 @@ pub(crate) struct Access {
     location: PathBuf,
     target: Target,
     local_profile: Option<PathBuf>,
+    // Never serialized. The trust record contains only a scoped binding.
+    aws: Option<Box<bedrock::Auth>>,
     selection: Option<Box<crate::addons::Options>>,
     binding: String,
     saved: Option<Vec<u8>>,
@@ -85,6 +92,23 @@ impl Access {
                     clock,
                 )?;
                 Target::ChatGpt(profile.into(), model.into(), registration)
+            }
+            Route::Bedrock
+                if setup.allow_metered
+                    && setup.bedrock_budget.is_none()
+                    && limits.paid_api_limit_microusd.is_none() =>
+            {
+                limits.permit(Some(&project), &[crate::policy::Right::Bedrock])?;
+                let plan = bedrock::Plan::new(
+                    setup.region.as_deref().unwrap_or_default(),
+                    setup.model.as_deref().unwrap_or_default(),
+                )?;
+                setup.aws.current(&project)?;
+                let pin = setup
+                    .aws
+                    .pin("project-trust")
+                    .ok_or_else(|| Problem::blocked("Reconnect with /login bedrock."))?;
+                Target::Bedrock(setup.aws.method(), Box::new(plan), pin)
             }
             Route::Local => {
                 limits.permit(Some(&project), &[crate::policy::Right::Local])?;
@@ -129,6 +153,7 @@ impl Access {
             location,
             target,
             local_profile: setup.local_profile.clone(),
+            aws: matches!(setup.provider, Route::Bedrock).then(|| Box::new(setup.aws.clone())),
             selection,
             binding,
             saved,
@@ -147,6 +172,17 @@ impl Access {
         match &self.target {
             Target::ChatGpt(profile, model, _) => {
                 format!("ChatGPT ({profile}, {model}), using your plan")
+            }
+            Target::Bedrock(method, plan, _) => {
+                let name = if let bedrock::Method::Profile(n) = method {
+                    n.as_str()
+                } else {
+                    method.label()
+                };
+                format!(
+                    "Bedrock ({name}, {}, {}), AWS charges apply",
+                    plan.region, plan.model
+                )
             }
             Target::Local(plan) if plan.reuse_prefix => "Local · caches one prefix".into(),
             Target::Local(plan) if plan.fixture() => "Offline demo".into(),
@@ -205,6 +241,14 @@ impl Access {
         }
         let same = match &self.target {
             Target::Local(plan) => r.local.as_ref() == Some(plan),
+            Target::Bedrock(_, plan, _) => {
+                r.bedrock.as_ref() == Some(plan)
+                    && r.bedrock_pin.is_some()
+                    && self
+                        .aws
+                        .as_ref()
+                        .is_some_and(|aws| aws.pin(&r.task) == r.bedrock_pin)
+            }
             Target::ChatGpt(profile, model, owner) => {
                 r.chatgpt
                     .as_ref()
@@ -218,7 +262,7 @@ impl Access {
             Some(selection) if !self.across_folders() => selection.pinned(),
             _ => None,
         };
-        if !same || r.addons.as_deref() != expected || r.bedrock.is_some() {
+        if !same || r.addons.as_deref() != expected || r.bedrock.is_some() != self.aws.is_some() {
             return Err(Problem::blocked(
                 "The model or tools changed. Review the project again.",
             ));
@@ -235,6 +279,16 @@ impl Access {
             selection.load(&self.project, &clock.limits)?;
         }
         let matches = match &self.target {
+            Target::Bedrock(method, _, pin) => {
+                clock
+                    .limits
+                    .permit(Some(&self.project), &[crate::policy::Right::Bedrock])?;
+                let aws = self.aws.as_ref().ok_or_else(damaged)?;
+                aws.current(&self.project)?;
+                clock.limits.paid_api_limit_microusd.is_none()
+                    && aws.method() == *method
+                    && aws.pin("project-trust").as_ref() == Some(pin)
+            }
             Target::Local(plan) => match &self.local_profile {
                 Some(path) => *plan == local::Plan::inspect(path, &self.project)?,
                 None => false,

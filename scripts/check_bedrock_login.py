@@ -1,0 +1,387 @@
+#!/usr/bin/env python3
+"""Drive a real terminal with synthetic AWS profiles and optional loopback replies."""
+import argparse
+import contextlib
+import fcntl
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import pty
+import subprocess
+import sys
+import tempfile
+import termios
+import threading
+import time
+
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from check_chat import receive, PLAIN, PROMPT
+
+IAM = b"ASIAEXAMPLEFORTESTS1"
+SECRET = b"aws-fake-secret-key-for-local-testing"
+SESSION = b"aws-temp-token-for-local-testing"
+KEY = b"synthetic-bedrock-api-key-do-not-echo"
+PHRASE = b"local test passphrase only"
+SECRETS = (IAM,SECRET,SESSION,KEY,PHRASE)
+CHOOSE = b"Number or Enter for selected"
+FIELD = b"Enter to continue"
+
+
+class Chat:
+    def __init__(self,fd):
+        self.fd=fd
+        self.transcript=bytearray()
+
+    def read(self,marker=PLAIN,must=b""):
+        data=receive(self.fd,marker,timeout=12)
+        self.transcript.extend(data)
+        assert not any(key in self.transcript for key in SECRETS), "credential in terminal output"
+        assert must in data, (must,data[-520:])
+        return data
+
+    def send(self,line,marker=PLAIN,must=b"",enter=True):
+        os.write(self.fd,line+(b"\r" if enter else b""))
+        return self.read(marker,must)
+
+
+@contextlib.contextmanager
+def terminal(binary,home,args=("chat","--print"),**extra):
+    master,slave=pty.openpty()
+    termios.tcsetwinsize(slave,(26,90))
+    original=termios.tcgetattr(slave)
+
+    def controlling():
+        os.setsid()
+        fcntl.ioctl(0,termios.TIOCSCTTY,0)
+
+    env=dict(HOME=str(home),TERM="xterm-256color",PATH="",LANG="C.UTF-8",**extra)
+    with subprocess.Popen([binary,*args],env=env,cwd=home/"project",stdin=slave,stdout=slave,
+                          stderr=slave,preexec_fn=controlling) as child:
+        try:
+            yield Chat(master)
+            os.write(master,b"/exit\r")
+            assert child.wait(timeout=6)==0
+            assert termios.tcgetattr(slave)==original,"terminal settings leaked"
+        finally:
+            if child.poll() is None:
+                child.kill()
+            os.close(master)
+            os.close(slave)
+
+
+def fresh(root,name):
+    d=root/name
+    (d/"project").mkdir(parents=True)
+    return d
+
+
+def config(home,override=False):
+    directory=home/("shared" if override else ".aws")
+    directory.mkdir()
+    config=directory/"config"
+    credentials=directory/"credentials"
+    config.write_text("[profile work]\nregion = eu-west-1\n[default]\nregion = us-east-1\n")
+    credentials.write_bytes(b"[work]\naws_access_key_id = "+IAM+b"\naws_secret_access_key = "+SECRET+
+        b"\naws_session_token = "+SESSION+b"\n[default]\naws_bearer_token_bedrock="+KEY+b"\n")
+    return config,credentials
+
+
+def check(binary,root):
+    cases=[]
+    d=fresh(root,"ansi")
+    config(d)
+    with terminal(binary,d,["chat"]) as chat:
+        chat.read(PROMPT)
+        chat.send(b"/login",b"Esc cancel",b"Amazon Bedrock")
+        chat.send(b"\x1b[B",b"Esc cancel",enter=False)
+        chat.send(b"",b"Esc cancel",b"work")
+        chat.send(b"work",b"Type to filter",b"eu-west-1")
+        data=chat.send(b"haiku",b"Connect to Bedrock")
+        if b"Esc cancel" not in data.split(b"Connect to Bedrock")[-1]:
+            chat.read(b"Esc cancel")
+        chat.send(b"2",PROMPT,b"Bedrock selected")
+        chat.send(b"/login status",PROMPT,b"eu.anthropic.claude-haiku")
+        chat.send(b"/login bedrock",b"Esc cancel",b"work")
+        chat.send(b"\x1b",PROMPT,b"cancelled",enter=False)
+        chat.send(b"/login status",PROMPT,b"work")
+    cases+=["ansi_provider","arrow_keys","type_to_filter","escape"]
+    with terminal(binary,d,["chat","--provider","bedrock","--aws-profile","absent","--print"]) as chat:
+        chat.read(must=b"AWS profile unavailable")
+        chat.send(b"/login status",must=b"signed out")
+        chat.send(b"/login bedrock",CHOOSE,b"work")
+        chat.send(b"\x03",must=b"cancelled",enter=False)
+    with terminal(binary,d,["chat","--provider","bedrock","--aws-profile","work","--print"]) as chat:
+        chat.read(CHOOSE,b"eu-west-1")
+        chat.send(b"",CHOOSE,b"AWS profile work")
+        chat.send(b"2",must=b"Bedrock selected")
+    cases+=["missing_named_profile","pinned_profile"]
+    with terminal(binary,d,["chat","--provider","bedrock","--print","--region","us-west-2",
+                            "--model","amazon.example-v1:0","--allow-metered"],AWS_PROFILE="work") as chat:
+        chat.read(CHOOSE,b"work")
+        data=chat.send(b"",CHOOSE,b"us-west-2")
+        assert b"amazon.example-v1:0" in data
+        chat.send(b"2",must=b"Bedrock selected")
+        chat.send(b"/login status",must=b"work")
+    cases+=["existing_launcher_without_token"]
+    d=fresh(root,"named")
+    config_file,credentials=config(d)
+    original=config_file.read_bytes(), credentials.read_bytes()
+    saved=d/".bolt-auth"/"bedrock.json"
+    with terminal(binary,d,AWS_PROFILE="work") as chat:
+        chat.read()
+        chat.send(b"/login",CHOOSE,b"Amazon Bedrock")
+        data=chat.send(b"2",CHOOSE,b"work")
+        assert data.index(b"work")<data.index(b"default")
+        chat.send(b"",CHOOSE,b"Bedrock model")
+        chat.send(b"",CHOOSE,b"eu.anthropic.claude-")
+        chat.send(b"",must=b"Bedrock selected")
+        chat.send(b"/login status",must=b"work")
+        chat.send(b"/permissions",b"Pick a letter",b"Bedrock")
+        os.write(chat.fd,b"r")
+        time.sleep(.08)  # A physical permission choice and Enter must be separate inputs.
+        chat.send(b"",must=b"Read only")
+        chat.send(b"/show",must=b"eu.anthropic")
+        chat.send(b"/login bedrock",CHOOSE,b"saved")
+        chat.send(b"\x03",must=b"cancelled",enter=False)
+        chat.send(b"/login status",must=b"work")
+        assert b"Preview this project" not in chat.transcript
+        assert b"aws_secret_access_key" not in saved.read_bytes()
+        assert all(needle not in saved.read_bytes() for needle in SECRETS)
+        assert saved.stat().st_mode & 0o077==0
+    assert (config_file.read_bytes(),credentials.read_bytes())==original
+    cases.extend(["provider_picker","named_profile","profile_region","project_permissions","cancel_keeps_route"])
+    previous=saved.read_bytes()
+    with terminal(binary,d) as chat:
+        chat.read()
+        chat.send(b"/login bedrock",CHOOSE,b"work")
+        chat.send(b"",CHOOSE,b"Connect to Bedrock")
+        chat.send(b"",must=b"Bedrock selected")
+        chat.send(b"/login bedrock",CHOOSE,b"default")
+        chat.send(b"2",CHOOSE,b"us-east-1")
+        chat.send(b"",CHOOSE,b"replace saved Bedrock")
+        chat.send(b"",must=b"Bedrock selected")
+        chat.send(b"/login status",must=b"default")
+        chat.send(b"/logout",must=b"Disconnected")
+        assert saved.read_bytes()==previous
+    cases+=["switch_profile_region","temporary_account_preserves_saved"]
+    with terminal(binary,d) as chat:
+        chat.read()
+        chat.send(b"/login bedrock",CHOOSE,b"saved")
+        chat.send(b"",CHOOSE,b"Connect to Bedrock")
+        chat.send(b"",must=b"Bedrock selected")
+        credentials.write_bytes(original[1]+b"\n")
+        chat.send(b"/login status",must=b"AWS files changed")
+        chat.send(b"/logout",must=b"AWS files")
+        chat.send(b"/login status",must=b"signed out")
+        assert not saved.exists()
+    cases+=["remembered_profile","file_change","disconnect"]
+    d=fresh(root,"override")
+    cfg,creds=config(d,True)
+    with terminal(binary,d,["chat","--provider","bedrock","--print"],AWS_CONFIG_FILE=str(cfg),
+                  AWS_SHARED_CREDENTIALS_FILE=str(creds),AWS_REGION="us-west-2",AWS_PROFILE="work") as chat:
+        chat.read(CHOOSE,b"work")
+        chat.send(b"",CHOOSE,b"us-west-2")
+        chat.send(b"5",FIELD,b"Model or inference profile ID")
+        chat.send(b"my.inference-v1:0",CHOOSE,b"my.inference-v1:0")
+        chat.send(b"2",must=b"Bedrock selected")
+        chat.send(b"/login status",must=b"my.inference-v1:0")
+        assert not (d/".bolt-auth").exists()
+    cases+=["aws_file_overrides","custom_model","session_only"]
+    d=fresh(root,"paste")
+    with terminal(binary,d,["login","bedrock","--print"]) as chat:
+        chat.read(CHOOSE,b"Paste a Bedrock API key")
+        chat.send(b"",FIELD,b"Hidden")
+        chat.send(b"\x1b[200~"+KEY+b"\x1b[201~",CHOOSE,b"AWS region")
+        chat.send(b"",CHOOSE,b"Bedrock model")
+        chat.send(b"",CHOOSE,b"Connect to Bedrock")
+        chat.send(b"\x1b[200~1\x1b[201~",must=b"cancelled")
+        chat.send(b"/login status",must=b"signed out")
+        assert list(d.iterdir())==[d/"project"]
+    cases+=["hidden_key","pasted_consent_blocked"]
+    if sys.platform=="linux":
+        with terminal(binary,d,AWS_DEFAULT_REGION="eu-central-1") as chat:
+            chat.read()
+            chat.send(b"/login bedrock",CHOOSE,b"Paste")
+            chat.send(b"",FIELD,b"Hidden")
+            chat.send(KEY,CHOOSE,b"eu-central-1")
+            chat.send(b"",CHOOSE,b"Bolt vault")
+            chat.send(b"2",b"Create a local Bolt passphrase")
+            chat.send(PHRASE,b"Repeat the local passphrase")
+            chat.send(PHRASE,must=b"Bedrock selected")
+            for f in (d/".bolt-auth").iterdir():
+                assert not any(v in f.read_bytes() for v in SECRETS)
+        with terminal(binary,d) as chat:
+            chat.read()
+            chat.send(b"/login bedrock",CHOOSE,b"Saved Bedrock API key")
+            chat.send(b"",b"Unlock the local Bolt vault")
+            chat.send(PHRASE,CHOOSE,b"Connect to Bedrock")
+            chat.send(b"",must=b"Bedrock selected")
+            chat.send(b"/logout",must=b"Removed")
+        cases+=["encrypted_key_remember","unlock","remove_saved_key"]
+    d=fresh(root,"ambient")
+    with terminal(binary,d,AWS_ACCESS_KEY_ID=IAM.decode(),AWS_SECRET_ACCESS_KEY=SECRET.decode(),
+                  AWS_SESSION_TOKEN=SESSION.decode(),AWS_REGION="us-west-2") as chat:
+        chat.read()
+        chat.send(b"/login bedrock",CHOOSE,b"AWS credentials from this terminal")
+        chat.send(b"",CHOOSE,b"us-west-2")
+        chat.send(b"",CHOOSE,b"Connect to Bedrock")
+        chat.send(b"2",must=b"Bedrock selected")
+    cases+=["environment_iam"]
+    d=fresh(root,"region")
+    (d/".aws").mkdir()
+    (d/".aws/config").write_text("[default]\nregion = ap-southeast-1\n")
+    with terminal(binary,d) as chat:
+        chat.read()
+        chat.send(b"/login bedrock",CHOOSE,b"Paste")
+        chat.send(b"",FIELD,b"Hidden")
+        chat.send(KEY,CHOOSE,b"ap-southeast-1")
+        chat.send(b"",CHOOSE,b"Connect to Bedrock")
+        chat.send(b"",must=b"Bedrock selected")
+        chat.send(b"/login status",must=b"Bedrock API key")
+        chat.send(b"/logout",must=b"Disconnected")
+        assert not (d/".bolt-auth").exists()
+    cases+=["region_only_config","session_key"]
+    d=fresh(root,"denied")
+    policy=d/"policy.json"
+    policy.write_text(json.dumps(dict(schema="bolt.policy/1",version=1,projects=[str(d/"project")],
+        allow=["read"],seconds=60,memory_mib=1024,max_edits=1,max_decisions=1,
+        require_contract=True,expires_ms=int(time.time()*1000)+120000)))
+    with terminal(binary,d,BOLT_MANAGED_POLICY=str(policy)) as chat:
+        chat.read()
+        chat.send(b"/login bedrock",must=b"Managed policy denied")
+        assert not (d/".bolt-auth").exists()
+    cases+=["policy_denial"]
+    if sys.platform=="linux" and not any(Path(p).exists() for p in ["/usr/local/bin/aws","/opt/homebrew/bin/aws","/usr/bin/aws"]):
+        d=fresh(root,"sso")
+        (d/".aws").mkdir()
+        (d/".aws/config").write_text("[profile dev]\nsso_session=org\nsso_account_id=123456789012\nsso_role_name=viewer\nregion=us-east-1\n[sso-session org]\nsso_region=us-east-1\n")
+        helper=d/".local/bin/aws"
+        helper.parent.mkdir(parents=True)
+        helper.write_text("""#!/bin/sh
+test -z "$AWS_ENDPOINT_URL$AWS_BEARER_TOKEN_BEDROCK$AWS_ACCESS_KEY_ID$PYTHONPATH" || exit 8
+test "$AWS_EC2_METADATA_DISABLED" = true || exit 9
+case "$*" in
+  "--no-cli-pager --profile dev sso login") echo success > "$HOME/browser";;
+  "--no-cli-pager --profile dev configure export-credentials --format process")
+    test -f "$HOME/browser" || exit 1
+    echo '{"Version":1,"AccessKeyId":"ASIAEXAMPLEFORTESTS1","SecretAccessKey":"aws-fake-secret-key-for-local-testing","SessionToken":"aws-temp-token-for-local-testing","Expiration":"2099-12-01T00:00:00Z"}';;
+  *) exit 3;;
+esac
+""")
+        helper.chmod(0o700)
+        with terminal(binary,d,AWS_ENDPOINT_URL="https://example.invalid",AWS_PROFILE="dev") as chat:
+            chat.read()
+            chat.send(b"/login bedrock",CHOOSE,b"SSO")
+            assert not (d/"browser").exists()
+            chat.send(b"",CHOOSE,b"Open browser")
+            chat.send(b"",CHOOSE,b"Bedrock model")
+            chat.send(b"",CHOOSE,b"Connect to Bedrock")
+            chat.send(b"",must=b"Bedrock selected")
+            chat.send(b"/login status",must=b"dev")
+        cases+=["sso_browser_fixture","cli_isolation"]
+        with (d/".aws/config").open("a") as out:
+            out.write("[profile production]\nregion=eu-central-1\nrole_arn=arn:aws:iam::123456789012:role/Test\nsource_profile=dev\n")
+        helper.write_text(helper.read_text().replace("dev configure","production configure"))
+        (d/"browser").unlink()
+        with terminal(binary,d,AWS_PROFILE="production") as chat:
+            chat.read()
+            chat.send(b"/login bedrock",CHOOSE,b"Role")
+            chat.send(b"",CHOOSE,b"Refresh dev")
+            chat.send(b"",CHOOSE,b"eu-central-1")
+            chat.send(b"",CHOOSE,b"AWS profile production")
+            chat.send(b"",must=b"Bedrock selected")
+            chat.send(b"/login status",must=b"production")
+        cases+=["browser_for_sso_source_role"]
+    return cases
+
+
+def requests(binary,root):
+    """Only a cfg(test) binary accepts this port. No AWS endpoint is contacted."""
+    d=fresh(root,"chat")
+    config_file,credentials=config(d)
+    sample=d/"project"/"names.ts"
+    sample.write_text("export const color = 'Grey';\n")
+    replies=[]
+    answers=[]
+
+    class Fixture(http.server.BaseHTTPRequestHandler):
+        def log_message(self,*args):
+            pass
+        def do_POST(self):
+            assert self.path=="/model/eu.anthropic.claude-sonnet-4-6/converse"
+            n=int(self.headers["Content-Length"])
+            assert 0<n<96*1024
+            data=self.rfile.read(n)
+            assert all(key not in data for key in SECRETS)
+            assert self.headers["X-Amz-Content-Sha256"]==hashlib.sha256(data).hexdigest()
+            assert self.headers["X-Amz-Security-Token"].encode()==SESSION
+            auth=self.headers["Authorization"]
+            assert auth.startswith("AWS4-HMAC-SHA256 Credential="+IAM.decode()+"/")
+            assert "/eu-west-1/bedrock/aws4_request" in auth
+            assert len(replies)<4
+            replies.append(json.loads(data))
+            if len(replies)%2:
+                action=dict(op="inspect",path="names.ts",start=1,end=1,query="")
+            else:
+                assert b"Grey" in data
+                answer="The value is Grey." if not answers else "It is a string."
+                action=dict(op="finish",answer=answer,refs=["s1"])
+                answers.append(answer)
+            tool=dict(toolUseId="t1",name="bolt_action",input=dict(action=action))
+            content=[dict(toolUse=tool)]
+            usage=dict(inputTokens=42,outputTokens=17,totalTokens=59)
+            body=json.dumps(dict(stopReason="tool_use",usage=usage,
+                output=dict(message=dict(role="assistant",content=content)))).encode()
+            self.send_response(200)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Content-Length",str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with http.server.HTTPServer(("127.0.0.1",0),Fixture) as server:
+        server.timeout=8
+        thread=threading.Thread(target=server.serve_forever,kwargs={"poll_interval":.05},daemon=True)
+        thread.start()
+        try:
+            flags=["--ignored","--exact","provider::bedrock::tests::interactive_profile","--nocapture"]
+            with terminal(binary,d,flags,AWS_PROFILE="work",BOLT_TEST_CHAT_PORT=str(server.server_port)) as chat:
+                chat.read()
+                chat.send(b"/login bedrock",CHOOSE,b"work")
+                chat.send(b"",CHOOSE,b"eu-west-1")
+                chat.send(b"",CHOOSE,b"Connect to Bedrock")
+                chat.send(b"",must=b"Bedrock selected")
+                chat.send(b"/permissions",b"Pick a letter",b"Bedrock")
+                os.write(chat.fd,b"r")
+                time.sleep(.08)
+                chat.send(b"",must=b"Read only")
+                chat.send(b"What is the color in names.ts?",must=b"The value is Grey.")
+                chat.send(b"What type is the color in names.ts?",must=b"It is a string.")
+                assert b"Preview this project" not in chat.transcript
+                assert b"Review request" not in chat.transcript
+                sent=len(replies)
+                config_file.write_bytes(config_file.read_bytes()+b"\n")
+                chat.send(b"Explain the code in names.ts",must=b"AWS files changed")
+                assert len(answers)==2 and len(replies)==sent==4
+        finally:
+            server.shutdown()
+            thread.join()
+    for p in d.rglob("*"):
+        if p.is_file() and p!=credentials:
+            assert not any(key in p.read_bytes() for key in SECRETS),"credential in local history"
+    assert sample.read_text()=="export const color = 'Grey';\n"
+    return ["two_signed_chats","permission_reuse","stale_profile_before_dispatch","private_history"]
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary",type=Path)
+    parser.add_argument("--fixture",type=Path,help="Rust bh unit-test executable for local Converse replies")
+    args=parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="bolt-aws-login-") as tmp:
+        root=Path(tmp).resolve()
+        cases=check(args.binary.resolve(strict=True),root)
+        if args.fixture:
+            cases+=requests(args.fixture.resolve(strict=True),root)
+        print(json.dumps(dict(scenarios=cases,local_chats=2 if args.fixture else 0,aws_calls=0)))

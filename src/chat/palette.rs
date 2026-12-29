@@ -1,7 +1,7 @@
 //! Slash command discovery. Display order is the ranking. The editor may
 //! borrow and prefix-filter these rows. Only chat dispatch interprets input.
 pub(super) static COMMANDS: &[(&str, &str)] = &[
-    ("login", "Sign in with ChatGPT or check status"),
+    ("login", "Sign in with ChatGPT or Amazon Bedrock"),
     ("help", "Show commands and examples"),
     ("fix", "Request a change"),
     ("review", "Inspect changes and test results"),
@@ -62,6 +62,7 @@ pub(super) static COMMANDS: &[(&str, &str)] = &[
     ("suggest", "Show a reviewed suggestion"),
     ("permissions", "Change access for this chat"),
     ("project", "Change the working folder"),
+    ("logout", "Remove the Bedrock sign-in"),
     ("untrust", "Forget project trust"),
     ("forget", "Clear prompts or revoke a suggestion"),
     ("doctor", "Check local setup without going online"),

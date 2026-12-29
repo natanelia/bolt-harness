@@ -50,7 +50,8 @@ const GUIDE: &str =
   /permissions  change access    /project PATH  change working folder\n  /untrust      forget saved access for this project
   /statusline   customize the bottom bar        /status  usage and limits
   /cache [auto|prefix]   see reuse or choose ChatGPT cache boundaries
-  /login        sign in with ChatGPT            /login status  check locally
+  /login        ChatGPT or Amazon Bedrock       /login status  check locally
+  /login bedrock  connect an AWS profile or key  /logout  remove the Bedrock sign-in
   /read PATH    approve one file for reading     /file PATH    allow private editing
   /context DIR  approve a read-only code tree    /scope DIR    allow private edits
   /glob PATTERN filter trees by path or filename (repeat to include more patterns)
@@ -97,6 +98,7 @@ const GUIDE: &str =
 
 struct Session {
     permissions: u8,
+    chatgpt_route: (Option<String>, Option<String>),
     memory: Memory,
     bar: statusline::Bar,
     setup: Setup,
@@ -159,6 +161,11 @@ impl Session {
     fn new(setup: Setup, state: Option<PathBuf>, limits: Limits, plain: bool) -> Self {
         Self {
             permissions: 0,
+            chatgpt_route: if matches!(setup.provider, Route::ChatGpt) {
+                (setup.account.clone(), setup.model.clone())
+            } else {
+                (None, None)
+            },
             memory: Memory::default(),
             bar: statusline::Bar::open(&setup.scope.base, limits.bare || limits.no_history, plain),
             setup,
@@ -231,6 +238,8 @@ impl Session {
                 && matches!(setup.provider, Route::ChatGpt)
             {
                 "no account selected"
+            } else if matches!(setup.provider, Route::Bedrock) && !setup.allow_metered {
+                "signed out · /login bedrock"
             } else if setup.local_profile.is_some() {
                 "selected local model peer · no metered dispatch"
             } else if setup.bedrock_cache {
@@ -467,6 +476,19 @@ impl Session {
         }
         if op == "login" {
             return Ok(Action::Login(login::Request::parse(arg)?));
+        }
+        if op == "logout"
+            && (arg == "bedrock"
+                || (arg.is_empty() && matches!(self.setup.provider, Route::Bedrock)))
+        {
+            return Ok(Action::Login(login::Request::Disconnect {
+                all: !arg.is_empty(),
+            }));
+        }
+        if op == "logout" {
+            return Err(Problem::blocked(
+                "Use /logout bedrock to remove a saved AWS sign-in. For ChatGPT, run bh logout outside chat.",
+            ));
         }
         if arg.is_empty() && matches!(op, "tools" | "addons" | "skills" | "extensions" | "mcp") {
             let listing =
@@ -1426,8 +1448,8 @@ pub fn run(
             println!("{profile}");
         }
         session.show();
-        if matches!(session.setup.provider, Route::ChatGpt) {
-            println!("  /login  sign in with ChatGPT    /login status  check this profile");
+        if matches!(session.setup.provider, Route::ChatGpt | Route::Bedrock) {
+            println!("  /login  ChatGPT or Amazon Bedrock    /login status  check this profile");
         }
         println!(
             "  /help  commands    /find  local search    /fix  request a change    /exit  quit"
@@ -1438,6 +1460,63 @@ pub fn run(
         Editor::interactive(palette::COMMANDS, color)
     };
     let mut picker = completion::Picker::default();
+    if matches!(session.setup.provider, Route::Bedrock) {
+        // An existing launcher may supply the paid route and model without
+        // a bearer token. Keep batch jobs pinned to their exact credential.
+        let needs_identity = session.setup.aws_profile.is_none()
+            && session.setup.bedrock_budget.is_none()
+            && std::env::var_os("AWS_BEARER_TOKEN_BEDROCK").is_none_or(|v| v.is_empty());
+        if needs_identity
+            || !session.setup.allow_metered
+            || session.setup.model.is_none()
+            || (session.setup.region.is_none() && session.setup.aws_profile.is_none())
+        {
+            session.setup.allow_metered = false;
+            session.limits.paid_api_limit_microusd = Some(0);
+            let mut ui = Ui::chat(plain, writer.take());
+            ui.watch_cancel(&cancel);
+            let control = terminal::Watcher::new(cancel.clone())
+                .map_err(|e| Problem::io("Cannot monitor sign-in", e))?;
+            control
+                .during(|| {
+                    session.perform(Action::Login(login::Request::Bedrock), &cancel, &mut ui)
+                })
+                .map_err(|_| Problem::recovery("Lost terminal control during sign-in."))?;
+            writer = ui.finish_chat();
+            watcher = Some(control);
+            if !session.setup.allow_metered {
+                // Failed or cancelled setup leaves no live credentials. Allow
+                // a fresh explicit /login to choose a different profile.
+                session.setup.aws_profile = None;
+                if session.setup.bedrock_budget.is_none() {
+                    session.setup.region = None;
+                    session.setup.model = None;
+                }
+            }
+        } else {
+            let clock = Clock::new(session.limits.clone(), cancel.clone());
+            if let Some(name) = session.setup.aws_profile.take() {
+                session.setup.aws = crate::provider::bedrock::Auth::Profile(name);
+                let region = session
+                    .setup
+                    .aws
+                    .select(&session.setup.scope.base, &clock)?;
+                if session.setup.region.is_none() {
+                    session.setup.region = region;
+                }
+            } else {
+                clock.limits.permit(
+                    Some(&session.setup.scope.base),
+                    &[crate::policy::Right::Bedrock],
+                )?;
+                session.setup.aws = crate::provider::bedrock::Auth::environment(false)?;
+            }
+            crate::provider::bedrock::Plan::new(
+                session.setup.region.as_deref().unwrap_or_default(),
+                session.setup.model.as_deref().unwrap_or_default(),
+            )?;
+        }
+    }
     loop {
         cancel.store(false, Ordering::Release);
         #[cfg(unix)]
@@ -1577,12 +1656,23 @@ pub fn run(
         }
         let switching =
             matches!(action, Action::Checkpoint(_)).then(|| session.setup.session.clone());
+        let connection_change = matches!(
+            action,
+            Action::Login(
+                login::Request::Bedrock
+                    | login::Request::Choose
+                    | login::Request::ChatGpt
+                    | login::Request::Disconnect { .. }
+            )
+        );
         let outcome = control
             .during(|| session.perform(action, &cancel, &mut ui))
             .map_err(|_| {
                 Problem::recovery("Lost terminal control. Inspect the last task before continuing.")
             })?;
-        if switching.is_some_and(|old| old != session.setup.session) {
+        if switching.is_some_and(|old| old != session.setup.session)
+            || connection_change && matches!(outcome, Status::Answered)
+        {
             editor.forget();
         }
         let started = ui.current_task().is_some();

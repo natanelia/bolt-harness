@@ -239,6 +239,13 @@ impl Session {
                         .ok()
                         .map(|p| format!("profile {}", welcome::label(p, 40)))
                         .unwrap_or_else(missing)
+                } else if matches!(setup.provider, Route::Bedrock) && setup.allow_metered {
+                    match setup.aws.method() {
+                        crate::provider::bedrock::Method::Profile(name) => {
+                            format!("AWS {}", welcome::label(&name, 40))
+                        }
+                        _ => setup.aws.label().into(),
+                    }
                 } else {
                     missing()
                 }

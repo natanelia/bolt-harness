@@ -76,7 +76,7 @@ impl Session {
                 {
                     "/show  Select a profile"
                 } else if matches!(setup.provider, Route::ChatGpt) && width >= 48 {
-                    "/login  Sign in with ChatGPT    /help  Guide"
+                    "/login  ChatGPT or Bedrock    /help  Guide"
                 } else if matches!(setup.provider, Route::ChatGpt) {
                     "/login  Sign in"
                 } else {
@@ -134,8 +134,9 @@ impl Session {
                 if narrow { compact } else { hint }
             );
         };
-        if matches!(self.setup.provider, Route::ChatGpt) {
-            row("/login", "Sign in with ChatGPT", "Sign in");
+        if matches!(self.setup.provider, Route::ChatGpt | Route::Bedrock) {
+            row("/login", "ChatGPT or Amazon Bedrock", "Sign in");
+            row("/login bedrock", "AWS profile or Bedrock API key", "AWS");
         }
         row("/permissions", "Change access for this chat", "Permissions");
         row("/untrust", "Forget project trust", "Forget trust");

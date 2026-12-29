@@ -1,40 +1,103 @@
-//! Explicit account commands. Never derive an account or another route
-//! from a request, project file, model output or login argument.
+//! Only explicit, interactive account commands can change the model route.
+//! Resolve a whole choice before replacing an active sign-in.
+mod bedrock;
+mod input;
 use super::*;
 use serde_json::json;
 
 pub(super) enum Request {
     Status,
-    Connect,
+    Choose,
+    ChatGpt,
+    Bedrock,
+    Disconnect { all: bool },
 }
 
 impl Request {
     pub(super) fn parse(arg: &str) -> Result<Self> {
         match arg {
-            "" => Ok(Self::Connect),
+            "" => Ok(Self::Choose),
             "status" => Ok(Self::Status),
+            "chatgpt" => Ok(Self::ChatGpt),
+            "bedrock" | "amazon-bedrock" => Ok(Self::Bedrock),
             _ => Err(Problem::blocked(
-                "Use /login or /login status. Never paste credentials here.",
+                "Use /login or /login status. Choose /login bedrock for AWS. Never paste credentials in chat.",
             )),
         }
     }
 }
-
 impl Session {
-    pub(super) fn login(&mut self, request: Request, ui: &mut Ui, clock: &Clock) -> Result<Status> {
-        if !matches!(self.setup.provider, Route::ChatGpt) {
+    fn reset_connection(&mut self) {
+        self.memory = Memory::default();
+        self.permissions = 0;
+        self.bar.forget();
+        self.setup.account = None;
+        self.setup.model = None;
+        self.setup.region = None;
+        self.setup.aws_profile = None;
+        self.setup.aws = Default::default();
+        self.setup.allow_metered = false;
+        self.limits.paid_api_limit_microusd = Some(0);
+        self.setup.scope.from = None;
+        self.setup.scope.fork = None;
+        self.setup.scope.at = None;
+        self.setup.follow = None;
+        self.cursor = None;
+        self.last_scan = None;
+        self.last_folder = None;
+        self.question = None;
+        self.reviewed_last = false;
+    }
+
+    pub(super) fn login(
+        &mut self,
+        mut request: Request,
+        ui: &mut Ui,
+        clock: &Clock,
+    ) -> Result<Status> {
+        if let Request::Disconnect { all } = request {
+            return self.logout_aws(ui, clock, all);
+        }
+        if !matches!(self.setup.provider, Route::ChatGpt | Route::Bedrock) {
             return Err(Problem::blocked(
-                "This session uses another provider. Start a ChatGPT session to sign in.",
+                "This session uses another provider. Open a new chat to sign in.",
             ));
         }
-        if matches!(request, Request::Connect) {
-            self.memory.clear();
-            self.permissions = 0;
+        let aws = matches!(self.setup.provider, Route::Bedrock);
+        if matches!(request, Request::Choose) {
+            ui.confirm_notice(clock)?;
+            let selected = input::choose(
+                "Sign in",
+                "",
+                &[
+                    "ChatGPT  ·  Use your plan".into(),
+                    "Amazon Bedrock  ·  AWS profile or API key".into(),
+                ],
+                usize::from(aws),
+                self.plain,
+                clock,
+            )?;
+            request = if selected == 0 {
+                Request::ChatGpt
+            } else {
+                Request::Bedrock
+            };
+        }
+        if aws && matches!(request, Request::Status) {
+            return self.aws_status(ui, clock);
+        }
+        if matches!(request, Request::Bedrock) {
+            return self.login_aws(ui, clock);
+        }
+        if self.setup.bedrock_budget.is_some() {
+            return Err(Problem::blocked(
+                "This chat has a Bedrock planning budget. Open a new chat to change providers.",
+            ));
         }
         let plain = self.plain;
         let pending = &mut self.unfinished_confirmation;
-        chatgpt::chat_login(
-            self.setup.account.as_deref(),
+        let status = chatgpt::chat_login(
+            self.chatgpt_route.0.as_deref(),
             &self.setup.scope.base,
             matches!(request, Request::Status),
             ui,
@@ -47,23 +110,33 @@ impl Session {
                 confirm::prompt(ui, clock, plain, pending, "Sign-in")?;
                 Ok(())
             },
-        )
+        )?;
+        if aws && matches!(status, Status::Answered) {
+            self.reset_connection();
+            self.setup.provider = Route::ChatGpt;
+            self.setup.account = self.chatgpt_route.0.clone();
+            self.setup.model = self.chatgpt_route.1.clone();
+        }
+        Ok(status)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Request;
-
     #[test]
-    fn status_is_the_only_accepted_argument() {
+    fn explicit_providers_only_and_no_credentials_in_commands() {
         assert!(matches!(Request::parse("status"), Ok(Request::Status)));
+        assert!(matches!(Request::parse("chatgpt"), Ok(Request::ChatGpt)));
+        assert!(matches!(Request::parse("bedrock"), Ok(Request::Bedrock)));
         for arg in [
             "--account dev",
             "second",
             "status\n/login",
             "status other",
             "--no-browser",
+            "bedrock secret",
+            "bedrock --profile work",
         ] {
             assert!(Request::parse(arg).is_err());
         }

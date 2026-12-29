@@ -1,6 +1,7 @@
 //! Opt-in Bedrock Converse. No endpoint overrides, redirects or fallback
 //! to another account. Resolve AWS inputs only for the selected provider.
 mod auth;
+mod aws_cli;
 pub(crate) mod profiles;
 mod sigv4;
 use super::{https, provider_error};
@@ -9,7 +10,7 @@ use crate::{
     runtime::{Clock, Metrics},
     store::Usage,
 };
-pub(crate) use auth::Auth;
+pub(crate) use auth::{Auth, Method};
 use auth::{Connection, Credentials};
 use ring::hmac;
 use serde::{Deserialize, Serialize};
@@ -35,25 +36,25 @@ pub struct Plan {
 fn disabled(value: &bool) -> bool {
     !*value
 }
+pub(crate) const REGIONS: &[&str] = &[
+    "us-east-1",
+    "us-east-2",
+    "us-west-2",
+    "eu-west-1",
+    "eu-west-2",
+    "eu-west-3",
+    "eu-central-1",
+    "eu-north-1",
+    "ca-central-1",
+    "ap-south-1",
+    "ap-northeast-1",
+    "ap-northeast-2",
+    "ap-southeast-1",
+    "ap-southeast-2",
+    "sa-east-1",
+];
 pub(crate) fn supported_region(region: &str) -> bool {
-    matches!(
-        region,
-        "us-east-1"
-            | "us-east-2"
-            | "us-west-2"
-            | "eu-west-1"
-            | "eu-west-2"
-            | "eu-west-3"
-            | "eu-central-1"
-            | "eu-north-1"
-            | "ca-central-1"
-            | "ap-south-1"
-            | "ap-northeast-1"
-            | "ap-northeast-2"
-            | "ap-southeast-1"
-            | "ap-southeast-2"
-            | "sa-east-1"
-    )
+    REGIONS.contains(&region)
 }
 impl Plan {
     pub fn new(region: &str, model: &str) -> Result<Self> {
@@ -191,7 +192,9 @@ impl Client {
         &self,
         context: super::projection::Prompt,
         tools: crate::provider::ToolSet,
+        project: &std::path::Path,
     ) -> Result<Ready> {
+        self.auth.current(project)?;
         let url = self.plan.url();
         #[cfg(test)]
         let url = {
@@ -524,6 +527,33 @@ mod tests {
             json!({"cachePoint":{"type":"default"}})
         );
         assert_eq!(ordinary["toolConfig"], cached["toolConfig"]);
+    }
+
+    // scripts/check_bedrock_login.py drives the real UI via a pseudo-terminal.
+    // The override lives in the test binary only. Never give production
+    // credentials to this fixture.
+    #[test]
+    #[ignore = "requires the Bedrock PTY and loopback test fixture"]
+    fn interactive_profile() {
+        let Ok(port) = std::env::var("BOLT_TEST_CHAT_PORT") else {
+            return;
+        };
+        assert_eq!(std::env::var("AWS_PROFILE").as_deref(), Ok("work"));
+        PORT.set(port.parse().unwrap()).unwrap();
+        let state = std::env::current_dir()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join("state");
+        let cli = crate::Cli::try_parse_from([
+            "bh",
+            "--state",
+            state.to_str().unwrap(),
+            "chat",
+            "--print",
+        ])
+        .unwrap();
+        assert_eq!(crate::run_cli(cli), std::process::ExitCode::SUCCESS);
     }
 
     // The parent provides only a loopback port and a synthetic credential.

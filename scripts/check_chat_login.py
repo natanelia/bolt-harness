@@ -81,7 +81,7 @@ def check(binary):
             ("other_project", ["--base", str(other)], b"Managed policy denied",
              {"BOLT_MANAGED_POLICY": str(policy)}),
         ):
-            scenario(name, args, [(b"/login status", reason), (b"/login", reason)], **env)
+            scenario(name, args, [(b"/login status", reason), (b"/login chatgpt", reason)], **env)
 
         # Looking at cache data, clearing a preference or being refused
         # cannot unlock a vault, prompt a login or write a new grant.
@@ -95,12 +95,12 @@ def check(binary):
             (b"/cache prefix", b"no ChatGPT prefix controls"),
         ])
 
-        # An explicit /login still cannot dispatch from a paste or mismatch.
+        # An explicit /login chatgpt still cannot dispatch from a paste or mismatch.
         # No valid challenge is ever submitted and no real profile is used.
         with terminal(binary, home, ["chat", "--print", "--account", "work"]) as (_, fd, _):
             clean(receive(fd, PLAIN))
             for key in (b"x\r", b"\x1b[200~invalid\r\x1b[201~\r"):
-                os.write(fd, b"/login\r")
+                os.write(fd, b"/login chatgpt\r")
                 data = clean(receive(fd, b"Pasting is disabled."))
                 require(b"Sign in to ChatGPT" in data and b"Bolt profile work" in data
                         and re.search(rb"Type [0-9a-f]{8} and press Enter", data),

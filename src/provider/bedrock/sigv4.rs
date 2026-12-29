@@ -25,13 +25,13 @@ fn mac(key: &[u8], message: &str) -> Zeroizing<[u8; 32]> {
     Zeroizing::new(tag.as_ref().try_into().expect("SHA256 length"))
 }
 
-fn leap(year: u64) -> bool {
+pub(super) fn leap(year: u64) -> bool {
     year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
 }
 
 // UTC is independent of the host locale, time zone and daylight savings.
 // Keep the supported range small enough to reject a broken clock early.
-fn timestamp(t: SystemTime) -> Result<String> {
+pub(super) fn timestamp(t: SystemTime) -> Result<String> {
     let seconds = t
         .duration_since(UNIX_EPOCH)
         .ok()

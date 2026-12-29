@@ -1,6 +1,7 @@
 //! The chosen identity travels only in process memory. The task receives
 //! a one-way pin for continuation, never the secret or its source file.
 use super::{CredentialPin, Result, TOKEN, changed_key, profiles, provider_error, sigv4::Keys};
+use crate::provider::chatgpt::aws_vault::Saved;
 use crate::{
     problem::{Problem, digest},
     runtime::Clock,
@@ -23,7 +24,7 @@ fn env_secret(name: &str) -> Option<Zeroizing<String>> {
 
 impl Credentials {
     pub(super) fn bearer(value: Zeroizing<String>) -> Result<Self> {
-        if !printable(&value, 16384) {
+        if value.len() < 16 || !printable(&value, 16384) {
             return Err(provider_error(
                 "A Bedrock API key is missing or invalid. Use /login bedrock to select an AWS profile or enter a key.",
             ));
@@ -97,7 +98,6 @@ pub(crate) enum Auth {
     Selected(Arc<Connection>),
 }
 
-#[cfg(test)]
 impl PartialEq for Auth {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -109,48 +109,199 @@ impl PartialEq for Auth {
     }
 }
 
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Method {
+    Profile(String),
+    EnvironmentKey,
+    EnvironmentIam,
+    Pasted,
+}
+impl Method {
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Profile(_) => "AWS profile",
+            Self::EnvironmentKey => "environment key",
+            Self::EnvironmentIam => "environment IAM keys",
+            Self::Pasted => "Bedrock API key",
+        }
+    }
+}
+
 pub(crate) struct Connection {
     pub(super) credentials: Credentials,
-    pub(super) profile: Option<String>,
+    method: Method,
+    files: Option<[u8; 32]>,
+    expires: Option<String>,
+    saved: Option<String>,
+}
+
+impl Connection {
+    pub(super) fn current(&self, project: &Path) -> Result<()> {
+        super::aws_cli::fresh(self.expires.as_deref())?;
+        if let Some(id) = &self.saved
+            && Saved::read(project)?.as_ref().is_none_or(|s| s.id != *id)
+        {
+            return Err(Problem::blocked(
+                "Your saved Bedrock sign-in changed. Reconnect with /login bedrock.",
+            ));
+        }
+        if let Some(stamp) = self.files
+            && profiles::Files::current()?.fingerprint(project)? != stamp
+        {
+            return Err(Problem::blocked(
+                "Your AWS files changed. Reconnect with /login bedrock before sending another request.",
+            ));
+        }
+        Ok(())
+    }
 }
 
 impl Auth {
-    pub fn label(&self) -> &'static str {
+    pub fn remember(
+        &mut self,
+        project: &Path,
+        clock: &Clock,
+        previous: Option<&Saved>,
+        plan: &super::Plan,
+    ) -> Result<()> {
+        let Self::Selected(connection) = self else {
+            return Err(changed_key());
+        };
+        let selected = Arc::get_mut(connection).ok_or_else(changed_key)?;
+        let secret = match (&selected.method, &selected.credentials) {
+            (Method::Pasted, Credentials::Bearer(token)) => Some(token.as_str()),
+            _ => None,
+        };
+        selected.current(project)?;
+        selected.saved = Some(Saved::save(
+            project,
+            clock,
+            previous,
+            selected.method.clone(),
+            plan,
+            secret,
+        )?);
+        Ok(())
+    }
+    pub fn recall(&mut self, saved: &Saved) -> Result<()> {
+        let Self::Selected(connection) = self else {
+            return Err(changed_key());
+        };
+        let selected = Arc::get_mut(connection).ok_or_else(changed_key)?;
+        if selected.method != saved.method {
+            return Err(changed_key());
+        };
+        selected.saved = Some(saved.id.clone());
+        Ok(())
+    }
+    pub fn method(&self) -> Method {
         match self {
-            Auth::Profile(_) => "AWS profile",
-            Auth::Selected(a) if a.profile.is_some() => "AWS profile",
-            _ => "environment key",
+            Self::Environment => Method::EnvironmentKey,
+            Self::Profile(name) => Method::Profile(name.clone()),
+            Self::Selected(c) => c.method.clone(),
+        }
+    }
+    pub fn label(&self) -> &'static str {
+        self.method().label()
+    }
+    pub fn saved_id(&self) -> Option<&str> {
+        match self {
+            Self::Selected(connection) => connection.saved.as_deref(),
+            _ => None,
         }
     }
     pub fn explicit(&self) -> bool {
         !matches!(self, Self::Environment)
     }
+
+    pub fn current(&self, base: &Path) -> Result<()> {
+        self.connection()?.current(base)
+    }
+
     pub fn select(&mut self, base: &Path, clock: &Clock) -> Result<Option<String>> {
         clock.guard()?;
         clock
             .limits
             .permit(Some(base), &[crate::policy::Right::Bedrock])?;
-        let Self::Profile(name) = self else {
-            return Ok(None);
-        };
-        if !profiles::valid_name(name) {
-            return Err(Problem::blocked("Select a valid AWS profile name."));
+        match self {
+            Self::Profile(name) => {
+                if !profiles::valid_name(name) {
+                    return Err(Problem::blocked("Select a valid AWS profile name."));
+                }
+                let profiles = profiles::Files::current()?.read(base)?;
+                let region = profiles.get(name)?.region().map(str::to_owned);
+                *self = Self::profile(name, &profiles, base, clock, |_| {
+                    Err(super::aws_cli::sign_in_required())
+                })?;
+                Ok(region)
+            }
+            Self::Selected(_) => {
+                self.current(base)?;
+                Ok(None)
+            }
+            Self::Environment => Ok(None),
         }
-        let profiles = profiles::Files::current()?.read(base)?;
+    }
+
+    pub fn profile(
+        name: &str,
+        profiles: &profiles::Profiles,
+        base: &Path,
+        clock: &Clock,
+        approve_sso: impl FnOnce(&str) -> Result<()>,
+    ) -> Result<Self> {
+        use profiles::Kind;
         let profile = profiles.get(name)?;
-        let region = profile.region().map(str::to_owned);
-        *self = Self::Selected(Arc::new(Connection {
-            credentials: profile.resolve()?,
-            profile: Some(name.clone()),
-        }));
-        Ok(region)
+        let (credentials, expires) = match profile.kind() {
+            Kind::Role | Kind::Sso | Kind::Login => {
+                let session = super::aws_cli::resolve(name, base, profiles, clock, approve_sso)?;
+                (session.credentials, session.expires)
+            }
+            _ => (profile.resolve()?, None),
+        };
+        Ok(Self::Selected(Arc::new(Connection {
+            credentials,
+            method: Method::Profile(name.to_owned()),
+            files: Some(profiles.stamp),
+            expires,
+            saved: None,
+        })))
+    }
+    pub fn key(value: Zeroizing<String>) -> Result<Self> {
+        Ok(Self::Selected(Arc::new(Connection {
+            credentials: Credentials::bearer(value)?,
+            method: Method::Pasted,
+            files: None,
+            expires: None,
+            saved: None,
+        })))
+    }
+    pub fn environment(iam: bool) -> Result<Self> {
+        let credentials = if iam {
+            Credentials::keys(
+                env_secret("AWS_ACCESS_KEY_ID"),
+                env_secret("AWS_SECRET_ACCESS_KEY"),
+                env_secret("AWS_SESSION_TOKEN"),
+            )?
+        } else {
+            Credentials::bearer(env_secret(TOKEN).unwrap_or_default())?
+        };
+        Ok(Self::Selected(Arc::new(Connection {
+            credentials,
+            method: if iam {
+                Method::EnvironmentIam
+            } else {
+                Method::EnvironmentKey
+            },
+            files: None,
+            expires: None,
+            saved: None,
+        })))
     }
     fn connection(&self) -> Result<Arc<Connection>> {
         match self {
-            Self::Environment => Ok(Arc::new(Connection {
-                credentials: Credentials::bearer(env_secret(TOKEN).unwrap_or_default())?,
-                profile: None,
-            })),
+            Self::Environment => Self::environment(false)?.connection(),
             Self::Profile(_) => Err(changed_key()),
             Self::Selected(connection) => Ok(connection.clone()),
         }

@@ -1,5 +1,5 @@
 //! Ordinary chat asks once per project and model. Detailed reviews remain
-//! available for explicit per-request controls and metered routes.
+//! available for explicit per-request controls and planning budgets.
 use super::*;
 use crate::policy::Right;
 use crate::runtime::{Mark, Trace};
@@ -240,6 +240,15 @@ impl Session {
         clock.guard()?;
         let mut setup = self.setup.clone();
         let base = &setup.scope.base;
+        if matches!(setup.provider, Route::Bedrock) {
+            if !setup.allow_metered || clock.limits.paid_api_limit_microusd.is_some() {
+                return Err(Problem::blocked(
+                    "Connect with /login bedrock before starting a task.",
+                ));
+            }
+            clock.limits.permit(Some(base), &[Right::Bedrock])?;
+            setup.aws.current(base)?;
+        }
         clock.limits.permit(Some(base), &[Right::Read])?;
         clock.admit_controller(false)?;
         let (project, _) = source::root(base)?;
@@ -251,7 +260,10 @@ impl Session {
             return Err(Problem::blocked("Select an unambiguous project path."));
         }
 
-        let access = if matches!(setup.provider, Route::ChatGpt | Route::Local)
+        let access = if matches!(
+            setup.provider,
+            Route::ChatGpt | Route::Local | Route::Bedrock
+        ) && setup.bedrock_budget.is_none()
             && !setup.addons.uses_mcp()
             && !clock.limits.bare
             && !clock.limits.no_history
@@ -525,7 +537,12 @@ impl Session {
             ),
             Route::Codex => format!("Codex · {model} · account quota may apply"),
             Route::Bedrock => format!(
-                "Bedrock · {} · {model} · metered AWS charges · invoice unknown",
+                "Bedrock · {} · {} · {model} · metered AWS charges · invoice unknown",
+                match request.aws.method() {
+                    crate::provider::bedrock::Method::Profile(name) =>
+                        format!("AWS profile {name}"),
+                    _ => request.aws.label().into(),
+                },
                 request.region.as_deref().unwrap_or("unselected region")
             ),
             Route::Session => return Err(Problem::blocked("An attached session cannot use chat.")),

@@ -6,6 +6,7 @@ mod key;
 mod status;
 mod stream;
 mod vault;
+pub(crate) use vault::bedrock as aws_vault;
 mod wire;
 
 use super::{in_ci, provider_error};
@@ -57,8 +58,24 @@ pub struct Login {
 
 #[derive(clap::Subcommand)]
 enum LoginAction {
+    /// Connect to Amazon Bedrock and open chat.
+    Bedrock,
     /// Inspect the local Bolt profile. No network request or credential unlock.
     Status,
+}
+
+impl Login {
+    pub(crate) fn bedrock(&self) -> bool {
+        matches!(self.action, Some(LoginAction::Bedrock))
+    }
+    pub(crate) fn standalone(&self) -> bool {
+        self.account.is_none()
+            && !self.no_browser
+            && self.port.is_none()
+            && !self.reauthorize
+            && !self.enable_plan
+            && !self.passphrase
+    }
 }
 
 fn local_vault(account: &str, create: bool) -> Result<Option<Vault>> {

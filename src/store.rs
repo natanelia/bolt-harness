@@ -778,7 +778,7 @@ impl Receipt {
             && self.problems.is_empty()
             && self.scope.inventory.project
             && self.host_commands.is_none()
-            && matches!(self.provider.as_str(), "local" | "chatgpt")
+            && matches!(self.provider.as_str(), "local" | "chatgpt" | "bedrock")
             && self.revision == self.scope.revision
             && self.patch.is_empty()
             && self.usage.edits == 0
@@ -1008,7 +1008,7 @@ impl Receipt {
         if let Some(report) = &self.sandbox {
             return self.host_commands.is_none()
                 && self.host == Some(false)
-                && matches!(self.provider.as_str(), "local" | "chatgpt")
+                && matches!(self.provider.as_str(), "local" | "chatgpt" | "bedrock")
                 && (self.intent == "chat"
                     || (self.intent == "ask" && report.edits == 0 && report.runs.is_empty()))
                 && self.scope.entries.is_empty()
@@ -1061,7 +1061,7 @@ impl Receipt {
         let Some(count) = self.host_commands else {
             return true;
         };
-        matches!(self.provider.as_str(), "local" | "chatgpt")
+        matches!(self.provider.as_str(), "local" | "chatgpt" | "bedrock")
             && (self.intent == "chat" || (self.intent == "ask" && count == 0))
             && self.scope.entries.is_empty()
             && self.frozen.is_none()

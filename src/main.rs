@@ -40,7 +40,7 @@ use ui::Ui;
 #[command(
     name = "bh",
     version,
-    about = "Bolt · coding agent with ChatGPT sign-in",
+    about = "Bolt · coding agent with ChatGPT and Amazon Bedrock",
     long_about = "Open bh in a project and describe a task. Sign in with /login or choose a local model. Use /permissions to select Read only, Trusted, Sandboxed or Full access. Trusted can save changes to the project. Sandboxed works across folders on private copies. Full access runs commands directly on your computer. Scripted tasks use explicit file grants and private patches.",
     after_help = "Examples\n  bh chat --context src\n  bh login\n  bh login status\n  bh models\n  bh ask \"Where is rounding done?\" --file src/pricing.py\n  bh fix \"Handle empty carts\" --file src/pricing.py --contract ../cases.json\n  bh run \"Correct rounding\" --provider session --file src/pricing.py --json\n  bh tasks\n  bh review TASK_ID\n  bh export TASK_ID --out /absolute/path/review-copy\n  bh logout"
 )]
@@ -198,7 +198,7 @@ struct Setup {
     /// AWS commercial region. Defaults to the selected AWS profile's region.
     #[arg(long)]
     region: Option<String>,
-    /// Bedrock requires an explicit model ID. For ChatGPT, use bh models for choices. Default gpt-6.2-sol.
+    /// Choose a model in chat. Batch Bedrock requests require an explicit ID. For ChatGPT, use bh models for choices. Default gpt-6.2-sol.
     #[arg(long, value_name = "MODEL_ID")]
     model: Option<String>,
 }
@@ -367,7 +367,7 @@ enum Command {
     Chat(Setup),
     /// Create or recover a bounded list of task references without restoring permissions.
     Session(store::session::Command),
-    /// Sign in directly with ChatGPT in your browser. No API key or Codex CLI.
+    /// Sign in with ChatGPT, or use bh login bedrock for an AWS profile or API key.
     Login(chatgpt::Login),
     /// End this Bolt session locally and revoke the renewable session at OpenAI.
     Logout {
@@ -849,10 +849,10 @@ fn dispatch(
                 "not probed"
             };
             let host = format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH);
-            ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  Bedrock       opt-in · AWS bearer token\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
+            ui.answer(&format!("Bolt {}   ·   {host}\n  Provider      direct ChatGPT · no CLI required\n  ChatGPT       {login}\n  Session       JSON Lines · local MCP stdio\n  Source        private edits and inspection\n  Text checks   available\n  Linux guest   {vm}\n  Profile       {}\n  Bedrock       /login bedrock · AWS profile or API key\n  Host apply    disabled\n  No inference or project code ran.",env!("CARGO_PKG_VERSION"),guest::PROFILE),
                 json!({"version":env!("CARGO_PKG_VERSION"),"host":host,"chatgpt_direct":true,"codex_required":false,"login":login,
                     "entitlement":"unknown","session":true,"mcp_stdio":true,"text_checks":true,"guest":vm,"image":guest::IMAGE,"guest_profile":guest::PROFILE,
-                    "host_memory":runtime::pressure::sample(),"bedrock":true,"local":cfg!(any(target_os="linux",target_os="macos")),"api_key_route":true,"host_apply":false,"inference":false}))
+                    "host_memory":runtime::pressure::sample(),"bedrock":true,"aws_profiles":true,"local":cfg!(any(target_os="linux",target_os="macos")),"api_key_route":true,"host_apply":false,"inference":false}))
         }
     }
 }
@@ -950,6 +950,18 @@ fn run_cli(cli: Cli) -> ExitCode {
         mut command,
         options: cli,
     } = cli;
+    if let Command::Login(opts) = &command
+        && opts.bedrock()
+    {
+        if !opts.standalone() {
+            return ExitCode::from(
+                Ui::new(cli.json, cli.plain)
+                    .fail(&Problem::blocked("ChatGPT flags do not apply to Bedrock."))
+                    .code(),
+            );
+        }
+        command = Command::Chat(Setup::empty(Selection::default(), Route::Bedrock));
+    }
     if let Err(problem) = claim_mcp(&mut command) {
         return ExitCode::from(Ui::new(cli.json, cli.plain).fail(&problem).code());
     }
@@ -1015,7 +1027,18 @@ fn run_cli(cli: Cli) -> ExitCode {
     | Command::Run(Task { setup: t, .. })
     | Command::Chat(t) = &command
     {
-        if t.allow_metered != matches!(t.provider, Route::Bedrock) {
+        if t.aws_profile.is_some() && !matches!(t.provider, Route::Bedrock) {
+            return ExitCode::from(
+                Ui::new(cli.json, cli.plain)
+                    .fail(&Problem::blocked(
+                        "--aws-profile requires --provider bedrock.",
+                    ))
+                    .code(),
+            );
+        }
+        if t.allow_metered != matches!(t.provider, Route::Bedrock)
+            && !(matches!(command, Command::Chat(_)) && !t.allow_metered && !cli.json)
+        {
             let message = if t.allow_metered {
                 "--allow-metered is only valid with --provider bedrock."
             } else {

@@ -1,5 +1,6 @@
 //! A separate private directory holds encrypted accounts. No repository,
 //! task journal or --state directory controls the active sign-in.
+pub(crate) mod bedrock;
 use super::{
     identity::{Grant, id, now, random},
     key::{Key, Source},

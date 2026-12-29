@@ -2332,7 +2332,9 @@ impl Agent<'_> {
             }
             Driver::Bedrock(client) => {
                 let context = self.context(goal)?;
-                let ready = self.timed("authorize", |s, _| client.prepare(context, s.tools()))?;
+                let ready = self.timed("authorize", |s, _| {
+                    client.prepare(context, s.tools(), &s.r.scope.root)
+                })?;
                 self.ui.progress(
                     "decision",
                     json!({"turn":turn,"bytes":ready.body.len()}),
