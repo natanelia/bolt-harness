@@ -101,7 +101,7 @@ Each request can send selected excerpts and tool results to AWS. Each decision r
 
 ## Choose a build
 
-[Release checks](docs/RELEASE12_CHECKS.md) · [Linux local model measurements](evidence/alpha12/local/README.md)
+[App downloads and first run](evidence/alpha12/downloads/README.md) · [Linux local model option](evidence/alpha12/downloads/local/README.md)
 
 For the smallest download, choose the `Bolt-5.0.0-alpha.12-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
 

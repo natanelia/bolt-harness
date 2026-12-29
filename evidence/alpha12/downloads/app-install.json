@@ -1,0 +1,120 @@
+{
+  "archive": "Bolt-5.0.0-alpha.12-preview-app-linux-x86_64.tar.gz",
+  "driver": "75f085289e0615874e941d1ba9c78f53d5a3bfb863128eac48b45204c63ff047",
+  "files": 286,
+  "installation": {
+    "build_sha256": "8715f4f36f6e8d21ce808027bca0fd775beda8f3917352ad0219453fd0181f0d",
+    "checker": "04e166a53086c063e0d1cfac1970809de739d717b3ca67ebf1b8bf098245da31",
+    "host": {
+      "bh_target": "linux-x86_64",
+      "bh_version": "5.0.0-alpha.12",
+      "binary_sha256": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4",
+      "guest": false,
+      "host": "Linux",
+      "inference": false,
+      "machine": "x86_64",
+      "os_release": "6.18.64",
+      "passed": [
+        "doctor",
+        "deny_redirected_browser",
+        "deny_redirected_manual",
+        "ask",
+        "grouped_search",
+        "addon_preview",
+        "addon_session",
+        "deny_unselected_code",
+        "reject_wrong_edit",
+        "continue",
+        "focused_repair",
+        "review",
+        "export",
+        "independent_check",
+        "deny_traversal",
+        "checkout_unchanged",
+        "stale_review",
+        "stale_export"
+      ],
+      "schema": "bolt.host-check/1",
+      "scope": "local CLI and text contracts only"
+    },
+    "interrupt": {
+      "bh_target": "linux-x86_64",
+      "bh_version": "5.0.0-alpha.12",
+      "binary_sha256": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4",
+      "calls": 4,
+      "completed_decisions": 1,
+      "driver_sha256": "27b929d431fa40ed7951a293febb9470cab5f39e0aed67ec9b12701dbaafce41",
+      "effects_replayed": 0,
+      "exit": 130,
+      "grants_restored": 0,
+      "grouped_queries": 3,
+      "host": "Linux",
+      "machine": "x86_64",
+      "manifest_checked": true,
+      "os_release": "6.18.64",
+      "recorded": "cancelled",
+      "schema": "bolt.host-cancel/1",
+      "scope": "offline session, responsive output",
+      "signal": "SIGINT",
+      "status": "cancelled"
+    },
+    "mcp": {
+      "host_changes": false,
+      "line": 7,
+      "path": "shop/pricing.py",
+      "protocol": "2025-11-25",
+      "status": "answered",
+      "tools": [
+        "bolt_discover",
+        "bolt_finish",
+        "bolt_inspect",
+        "bolt_start"
+      ]
+    },
+    "platform": "linux-x86_64",
+    "schema": "bolt.install/1",
+    "translation": "not assessed",
+    "vouchers": {
+      "binary": "e56e8fb49107254e050e156acaf050557b72605fad692c7d255b8e1ef2ecf0f4",
+      "calls": 8,
+      "checks": 0,
+      "citations": 3,
+      "counts": [
+        1,
+        1,
+        1,
+        2
+      ],
+      "direct_cases": 6,
+      "driver": "91daeda372b975a0f4522a43938c8766ed3a26b39b336589380532db1d7ffa92",
+      "extension": "e51225afea1c535dd0c198bc61ae2f9a49f3140f3aa8931470f052694a8a204a",
+      "host_changes": false,
+      "provider": "session",
+      "schema": "bolt.voucher-review/1",
+      "skill": "d473e80dc8e1189ecc041251cb3a17583da5669fb00067e3afab6d002367f832"
+    }
+  },
+  "launch": {
+    "access": "one selected file",
+    "help": true,
+    "observed": "examples/checkout/shop/pricing.py",
+    "restored": true
+  },
+  "sandbox": {
+    "denied": "Blocked Choose an eligible source path inside this project.",
+    "denied_names": true,
+    "found": "test_checkout.py:7",
+    "lines": [
+      7,
+      9
+    ],
+    "model_connected": false,
+    "picker": "filled then cleared",
+    "restart": "Blocked No source files selected. Use /permissions for this project or /read PATH for one file.",
+    "root": "examples/checkout/shop",
+    "sibling": "../tests/test_checkout.py"
+  },
+  "schema": "bolt.app-install/2",
+  "sha256": "49692589fba882d9257800291ebc4a146af3ca61f682a9ffbbd104948f2a02ef",
+  "terminal": "f0384b77ac093980a0bb6bf2fe7624ee2eea6076c94d01487e484f112d1b220b"
+}
