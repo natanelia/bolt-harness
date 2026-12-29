@@ -80,25 +80,47 @@ def downloads(data, title):
     return checks
 
 
-def parts(source, name, size, expected):
+DOWNLOAD_COPY = {
+    "guest": ("Linux guest", """<p class="eyebrow">Optional download for Linux x86-64</p>
+<h1>Run tests with Bolt.</h1>
+<p>The Linux guest lets Bolt run supported Python, JavaScript and TypeScript tests in isolation. You can still explore code and review changes without it.</p>
+<button type="button" hidden id="get">Download guest · GUEST_SIZE</button>
+<p id="note" role="status">Requires rootless Docker and seccomp.</p>
+<a class="ready" hidden id="ready" download>Save the verified guest archive</a>""",
+              '<p>Once the archive is verified, open <code>START.md</code> inside the Linux app and follow “Optional guest for Linux x86-64”. The full setup guide is in <code>docs/RUNNER.md</code> in the source ZIP.</p>'),
+    "source": ("Source code", """<p class="eyebrow">Bolt source code</p>
+<h1>Build Bolt yourself.</h1>
+<p>Get the Rust source, test fixtures and build instructions for this release.</p>
+<button type="button" hidden id="get">Download ZIP · GUEST_SIZE</button>
+<p id="note" role="status">Your browser checks the ZIP before saving it.</p>
+<a class="ready" hidden id="ready" download>Save the verified ZIP</a>""",
+               '<p>Unzip and open <code>docs/BUILD.md</code> to get started.</p>'),
+}
+
+
+def parts(source, name, size, expected, kind="guest"):
     records = []
     digest = hashlib.sha256()
     while data := source.read(PART):
-        key = f"downloads/guest-{len(records) + 1:02d}.bin"
+        key = f"downloads/{kind}-{len(records) + 1:02d}.bin"
         records.append(dict(url=key, size=len(data), sha256=sha(data)))
         digest.update(data)
         yield key, data
     require(sum(r["size"] for r in records) == size and digest.hexdigest() == expected,
-            "Linux guest differs from the release")
+            "Archive differs from the release")
     meta = dict(name=name, parts=records, bytes=size, sha256=expected)
-    yield "guest-meta.js", ("const guest = " + json.dumps(meta, separators=(",", ":")) + ";\n").encode()
+    yield f"{kind}-meta.js", ("const guest = " + json.dumps(meta, separators=(",", ":")) + ";\n").encode()
     html = (ROOT / "guest-template.html").read_text(encoding="utf-8")
+    title, intro, help_text = DOWNLOAD_COPY[kind]
+    html = (html.replace("ARCHIVE_KIND", kind).replace("ARCHIVE_TITLE", title)
+            .replace("ARCHIVE_INTRO", intro).replace("ARCHIVE_HELP", help_text))
     html = (html.replace("GUEST_FILE", name).replace("GUEST_SIZE", f"{size/MIB:.1f} MiB")
             .replace("GUEST_SHA", expected)
             .replace("GUEST_PARTS", " ".join(
                 f'<a href="{record["url"]}" download>Part {i}</a>' for i, record in enumerate(records, 1))))
-    yield "guest.html", html.encode()
-    yield "guest.js", (ROOT / "guest-source.js").read_bytes()
+    yield f"{kind}.html", html.encode()
+    if kind == "guest":
+        yield "guest.js", (ROOT / "guest-source.js").read_bytes()
 
 
 GALLERY = {"phone": 52, "desktop": 80}
@@ -140,11 +162,17 @@ def assets(archive, bundle):
     checksum = prefix + "downloads/SHA256SUMS"
     require(archive.getinfo(checksum).file_size < 4096, "Unexpected checksum size")
     captured, pictures = {}, {}
+    code = title + "source.zip"
+    split_code = archive.getinfo(prefix + "downloads/" + code).file_size >= MAX_ASSET
     pending = downloads(archive.read(checksum), title)
     for item in items:
         path = item.filename[len(prefix):]
         require(all(re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", p) for p in path.split("/")),
                 "Invalid ZIP path")
+        if split_code and path == "downloads/" + code:
+            with archive.open(item) as source:
+                yield from parts(source, code, item.file_size, pending.pop(code), "source")
+            continue
         if path == "downloads/" + guest:
             with archive.open(item) as source:
                 yield from parts(source, guest, item.file_size, pending.pop(guest))
@@ -165,6 +193,11 @@ def assets(archive, bundle):
                 old = ('href="downloads/' + guest + '" download').encode()
                 require(data.count(old) == 2, "Check the changed Linux guest links")
                 data = data.replace(old, b'href="guest.html"')
+            if split_code and path.endswith(".html"):
+                old = ('href="downloads/' + code + '"').encode()
+                if path == "index.html":
+                    require(data.count(old) == 1, "Check the changed source link")
+                data = re.sub(re.escape(old) + rb'([^>]*) download(?=[ >])', rb'href="source.html"\1', data)
             # The alpha.8 website ZIP predates the explicitly signed-out tour.
             if match[1] == "Bolt-5.0.0-alpha.8" and path in ("index.html", "bolt.js"):
                 data = data.replace(b" chat --base tests/fixtures/lanes", b" chat --bare --base tests/fixtures/lanes")

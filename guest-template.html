@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0c2035">
-<title>Linux guest · Bolt</title>
+<title>ARCHIVE_TITLE · Bolt</title>
 <link rel="icon" href="assets/bolt.svg" type="image/svg+xml">
 <link rel="stylesheet" href="base.css">
 <style>
@@ -31,24 +31,19 @@ details p,details pre{margin:1em 0;font-size:1rem;white-space:normal;overflow-wr
 .parts{display:flex;flex-wrap:wrap;gap:.9rem}
 @media(max-width:800px){main{display:block;padding:1.1rem .4rem 2rem}nav{padding:1.1rem .6rem}article{margin:auto;max-width:34rem}.hero{display:none}}
 </style>
-<script src="guest-meta.js" defer></script>
+<script src="ARCHIVE_KIND-meta.js" defer></script>
 <script src="guest.js" defer></script>
 </head>
 <body>
 <nav aria-label="Main"><a href="./"><img src="assets/bolt.svg" alt="" width="28" height="28">Bolt</a><a href="./#download">All downloads</a></nav>
 <main>
 <article>
-<p class="eyebrow">Optional download for Linux x86-64</p>
-<h1>Run tests with Bolt.</h1>
-<p>The Linux guest lets Bolt run supported Python, JavaScript and TypeScript tests in isolation. You can still explore code and review changes without it.</p>
-<button type="button" hidden id="get">Download guest · GUEST_SIZE</button>
-<p id="note" role="status">Requires rootless Docker and seccomp.</p>
-<a class="ready" hidden id="ready" download>Save the verified guest archive</a>
+ARCHIVE_INTRO
 <section>
 <p>SHA-256 · <a href="downloads/SHA256SUMS" download>Checksums</a></p>
 <code>GUEST_SHA</code>
 </section>
-<p>Once the archive is verified, open <code>START.md</code> inside the Linux app and follow “Optional guest for Linux x86-64”. The full setup guide is in <code>docs/RUNNER.md</code> in the source ZIP.</p>
+ARCHIVE_HELP
 <details style="margin-top:1.5rem">
 <summary>Download in parts</summary>
 <p>For a manual download, save all the parts to an empty folder. Join them in numerical order, starting with Part 1. Save the resulting archive as <code>GUEST_FILE</code> and compare its SHA-256 with the release checksum before opening it.</p>

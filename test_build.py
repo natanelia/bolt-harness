@@ -1,6 +1,8 @@
 """Exercise exact download names without starting the site or loading app bytes."""
 import unittest
-from build import FORMATS, downloads
+from build import FORMATS, downloads, parts, sha
+from io import BytesIO
+from unittest.mock import patch
 
 
 def rows(version, compact):
@@ -13,7 +15,7 @@ def rows(version, compact):
 
 class Releases(unittest.TestCase):
     def test_source_and_guest_have_no_app_marker(self):
-        for version, new in ((8, False), (9, False), (10, True), (11, True), (12, True), (13, True)):
+        for version, new in ((8, False), (9, False), (10, True), (11, True), (12, True), (13, True), (14, True)):
             title, content = rows(version, new)
             checks = downloads(content, title)
             self.assertIn(title + "source.zip", checks)
@@ -66,6 +68,19 @@ class Screenshots(unittest.TestCase):
         with self.assertRaises(ValueError):
             links(pages, {"assets/normal.svg"})
         self.assertEqual(links(pages, {"assets/normal.svg", "assets/phone.svg"}), 2)
+
+
+class SplitSource(unittest.TestCase):
+    @patch("build.PART", 3)
+    def test_source_archive_parts_and_digest(self):
+        data = b"zip-test"
+        files = dict(parts(BytesIO(data), "source.zip", len(data), sha(data), "source"))
+        self.assertEqual(b"".join(files[f"downloads/source-{i:02}.bin"] for i in range(1, 4)), data)
+        self.assertIn(b"source-meta.js", files["source.html"])
+        self.assertNotIn(b"Linux guest", files["source.html"])
+        self.assertIn(sha(data).encode(), files["source-meta.js"])
+        with self.assertRaisesRegex(ValueError, "differs"):
+            list(parts(BytesIO(data), "source.zip", len(data), sha(b"other"), "source"))
 
 
 if __name__ == "__main__":

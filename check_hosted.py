@@ -79,7 +79,7 @@ def verify(directory, executable):
         pin, name = row.split("  ")
         check(name not in sums and len(pin) == 64, "Unexpected checksum data")
         sums[name] = pin
-    check(len(sums) == 9 and "Bolt-5.0.0-alpha.13-macos-universal.pkg" in sums, "Missing download checksums")
+    check(len(sums) == 9 and "Bolt-5.0.0-alpha.14-macos-universal.pkg" in sums, "Missing download checksums")
 
     def serve(route):
         if not route.request.url.startswith(origin + "/") or route.request.method != "GET":
@@ -117,6 +117,12 @@ def verify(directory, executable):
             page.get_by_role("link", name="Get Bolt", exact=True).click()
             page.wait_for_url(origin + "/index.html#download")
             for name, pin in sums.items():
+                if name.endswith("-source.zip") and (root / "source.html").is_file():
+                    page.goto(origin + "/index.html#download")
+                    page.locator('#download a[href="source.html"]').click()
+                    page.wait_for_url(origin + "/source.html")
+                    receive(page, page.locator("#get"), pin, name, 90000)
+                    continue
                 if name.endswith("-linux-guest.tar.gz"):
                     continue
                 if name == "bolt-measurements.zip":

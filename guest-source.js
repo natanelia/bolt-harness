@@ -36,7 +36,7 @@
       note.textContent = "Checking the complete archive…";
       if (offset!==guest.bytes || await sum(archive)!==guest.sha256) throw new Error();
       if (signal.aborted) throw new Error();
-      url = URL.createObjectURL(new Blob([archive],{type:"application/gzip"}));
+      url = URL.createObjectURL(new Blob([archive],{type:guest.name.endsWith(".zip") ? "application/zip" : "application/gzip"}));
       ready.href = url;
       ready.download = guest.name;
       ready.hidden = false;

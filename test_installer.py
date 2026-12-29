@@ -6,9 +6,9 @@ import unittest
 from installer_overlay import home, overlay
 
 ROOT = Path(__file__).parent/"dist"
-PKG = "Bolt-5.0.0-alpha.13-macos-universal.pkg"
-PKG_SHA256 = "f7d3b37ab7a7088a30f9c525001d747f415f3561d43c924a7d88af6c5293fa69"
-PORTABLE = "Bolt-5.0.0-alpha.13-preview-app-macos-universal.tar.gz"
+PKG = "Bolt-5.0.0-alpha.14-macos-universal.pkg"
+PKG_SHA256 = "0834cfc8a74865a09e41f5378bc5f2180b198f57a086197a245f6d9de38c560a"
+PORTABLE = "Bolt-5.0.0-alpha.14-preview-app-macos-universal.tar.gz"
 
 
 class Installer(unittest.TestCase):
