@@ -1,6 +1,6 @@
 # Build and validation
 
-Already have a download? Follow the [installation guide](NATIVE_VALIDATION.md) to check the archive and open a chat. To compile Bolt on your computer, [build the CLI locally](#build-the-cli-locally). To reproduce the unsigned 5.0.0-alpha.11 preview, follow the [cross-build](#reproduce-the-cross-build), [packaging](#package-verified-builds) and [release checks](RELEASE11_CHECKS.md).
+Already have a download? Follow the [installation guide](NATIVE_VALIDATION.md) to check the archive and open a chat. To compile Bolt on your computer, [build the CLI locally](#build-the-cli-locally). To reproduce the unsigned 5.0.0-alpha.12 preview, follow the [cross-build](#reproduce-the-cross-build), [packaging](#package-verified-builds) and [release checks](RELEASE12_CHECKS.md).
 
 ## During development
 
@@ -63,7 +63,7 @@ The former `--test acceptance` selector becomes `--test checks acceptance::`, fo
 
 ## Build the CLI locally
 
-Use a trusted copy of this source, a native Rust toolchain with Cargo (Rust 1.91 or later), Python 3.11 or later for the validation scripts, a C toolchain for the `ring` dependency and a native linker. Run from the repository root. The alpha.11 release checks pin Rust 1.100.1. Cargo may need access to its registry for the initial fetch.
+Use a trusted copy of this source, a native Rust toolchain with Cargo (Rust 1.91 or later), Python 3.11 or later for the validation scripts, a C toolchain for the `ring` dependency and a native linker. Run from the repository root. The alpha.12 release checks pin Rust 1.100.1. Cargo may need access to its registry for the initial fetch.
 
 ```sh
 cargo fetch --locked
@@ -72,7 +72,7 @@ cargo build --release --locked --offline
 python3 scripts/check_host.py ./target/release/bh
 ```
 
-The default Cargo build boots a fresh Linux VM for each isolated check. To use the same guest profile as the alpha.11 preview, run `cargo build --release --locked --offline --features checkpoint`. Keep `BOLT_TRUSTED_GUEST` unset for the distributed profile. Use `./target/release/bh doctor --json` to see the compiled image and profile. Neither build installs the [separate guest](RUNNER.md#install-the-separate-guest). Only native Linux x86-64 supports isolated project checks in this preview.
+The default Cargo build boots a fresh Linux VM for each isolated check. To use the same guest profile as the alpha.12 preview, run `cargo build --release --locked --offline --features checkpoint`. Keep `BOLT_TRUSTED_GUEST` unset for the distributed profile. Use `./target/release/bh doctor --json` to see the compiled image and profile. Neither build installs the [separate guest](RUNNER.md#install-the-separate-guest). Only native Linux x86-64 supports isolated project checks in this preview.
 
 Type `./target/release/bh` in a terminal for the [interactive chat](TERMINAL_GOALS.md). From a project folder, use the absolute path to your built executable.
 
@@ -112,15 +112,15 @@ cargo test --locked --offline --features checkpoint --bin bh \
   provider::bedrock::tests::converse_and_replay -- --ignored --exact
 ```
 
-For alpha.11, use Python 3.11+ on Linux and a trusted source tree with the matching release records. The following audit checks the build records, six target manifests and four smoke transcripts without launching Bolt. To check downloads, add the exact arguments for [archive, LLVM and observation checks](RELEASE11_CHECKS.md). A successful audit covers the selected inputs only. Native platform testing, signing, a 48-hour soak, real task trials and the other [production gates](PRD.md#11-release-criteria-and-build-order) are separate.
+For alpha.12, use Python 3.11+ on Linux and a trusted source tree with the matching release records. The following audit checks the build records, six target manifests and four smoke transcripts without launching Bolt. To check downloads, add the exact arguments for [archive, LLVM and observation checks](RELEASE12_CHECKS.md). A successful audit covers the selected inputs only. Native platform testing, signing, a 48-hour soak, real task trials and the other [production gates](PRD.md#11-release-criteria-and-build-order) are separate.
 
 ```sh
-python3 -EsB scripts/check_release11.py --records evidence/alpha11
+python3 -EsB scripts/check_release12.py --records evidence/alpha12
 ```
 
 ### Earlier evidence
 
-Use [the alpha.10 release reader](RELEASE10_CHECKS.md) for the prior distribution.
+Use the [alpha.11 reader](RELEASE11_CHECKS.md) and [alpha.10 reader](RELEASE10_CHECKS.md) for previous distributions.
 
 To inspect the saved evidence without running any project or model, use `python3 scripts/check_evidence.py`. It verifies the recorded exports, candidate and check identities, status of the interrupted task, and citation bytes. This is a consistency check on bundled files. It does not authenticate the author.
 
@@ -230,9 +230,9 @@ A different image or controller changes the checker ID. Old receipts remain hist
 
 ## Reproduce the cross-build
 
-A source ZIP can be built with Cargo. The preview matrix and packaging scripts need a Git checkout. Run the following on Linux x86-64 from a clean checkout of your reviewed build commit. Do not carry over profile overrides from development benchmarks. Keep output directories outside the project. These steps describe a new capture. To check an existing release, use its [recorded evidence](RELEASE11_CHECKS.md) unchanged.
+A source ZIP can be built with Cargo. The preview matrix and packaging scripts need a Git checkout. Run the following on Linux x86-64 from a clean checkout of your reviewed build commit. Do not carry over profile overrides from development benchmarks. Keep output directories outside the project. These steps describe a new capture. To check an existing release, use its [recorded evidence](RELEASE12_CHECKS.md) unchanged.
 
-The alpha.11 verifier pins Rust and Cargo 1.100.1, LLVM 23.1.5, cargo-zigbuild 0.25.1 and Zig 0.14.1. Install the Rust toolchain with its shared LLVM library and license files. Put `cargo-zigbuild` and `zig` on `PATH`. Set `ZIG_DIR` to the absolute Zig distribution directory containing `LICENSE` and `lib/`. Fetch the target libraries and dependencies once, then use an offline build.
+The alpha.12 verifier pins Rust and Cargo 1.100.1, LLVM 23.1.5, cargo-zigbuild 0.25.1 and Zig 0.14.1. Install the Rust toolchain with its shared LLVM library and license files. Put `cargo-zigbuild` and `zig` on `PATH`. Set `ZIG_DIR` to the absolute Zig distribution directory containing `LICENSE` and `lib/`. Fetch the target libraries and dependencies once, then use an offline build.
 
 ```sh
 rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl \
@@ -245,7 +245,7 @@ Use the same shell for the following steps. Check each result before continuing.
 
 ```sh
 WORK=$(mktemp -d "$HOME/bolt-preview.XXXXXXXX")
-REVISION=364f5ec401263086ffbff57a90781f0faee23d41
+REVISION=b0ab6b8f61b6f36d5d3a991e1d5082d38a8b77da
 CAPTURE="$WORK/combined"
 python3 -EsB scripts/build_matrix.py --revision "$REVISION" \
   --checkpoint --llvm-ir --share-host-tools --out "$WORK/matrix"
@@ -253,7 +253,7 @@ python3 -EsB scripts/package_ir.py --capture "$WORK/matrix" \
   --zig "$ZIG_DIR" --out "$CAPTURE"
 ```
 
-This controller revision is pinned for alpha.11. Run the scripts from the release checkout with Git history available. A source ZIP alone has no Git objects. Changed controller bytes or a different Linux executable require new records and a new release identity.
+This controller revision is pinned for alpha.12. Run the scripts from the release checkout with Git history available. A source ZIP alone has no Git objects. Changed controller bytes or a different Linux executable require new records and a new release identity.
 
 The matrix reads tracked build inputs directly from the named revision, clears any guest image override and calls Cargo offline. Each of the six targets gets fresh target artifacts. `--share-host-tools` reuses build scripts and procedural macros only inside this capture. For a development check of one target, add `--target linux-x86_64` to the first command and stop there.
 
@@ -272,36 +272,36 @@ Use the combined capture above. The portable protocol fixture [smoke.sh](../scri
 ```sh
 RECORDS="$WORK/records"
 mkdir -p "$RECORDS/platforms" "$RECORDS/ir"
-cp evidence/alpha11/inputs.json.gz "$RECORDS/"
+cp evidence/alpha12/inputs.json.gz "$RECORDS/"
 cp "$CAPTURE/builds.jsonl" "$RECORDS/platforms/"
 cp "$CAPTURE"/ir/*.json "$RECORDS/ir/"
 for platform in linux-x86_64 linux-arm64 windows-x86_64 windows-arm64; do
   python3 -EsB scripts/compat.py "$platform" "$CAPTURE" \
     --out "$RECORDS/platforms/$platform.txt" || break
 done
-python3 -EsB scripts/check_release11.py --records "$RECORDS" \
+python3 -EsB scripts/check_release12.py --records "$RECORDS" \
   --capture "$CAPTURE" --require capture
 ```
 
 Only Linux x86-64 has a native smoke test in this matrix. Linux ARM64 uses emulation and both Windows targets use Wine, with additional emulation on ARM64. The macOS slices receive structural checks only. The smoke tests bind the exact executable and script. They cover a grouped search, private repair, independent recheck and exported inverse. They leave native terminal handling, provider access and signing open.
 
-A new build records its own timings. Use its own records when checking a fresh capture. To verify an existing download use the [original records](RELEASE11_CHECKS.md) and the packaged bytes directly. Do not substitute fresh timings or new observations for the recorded run.
+A new build records its own timings. Use its own records when checking a fresh capture. To verify an existing download use the [original records](RELEASE12_CHECKS.md) and the packaged bytes directly. Do not substitute fresh timings or new observations for the recorded run.
 
-Review the records before committing them under `evidence/alpha11/platforms/` and `evidence/alpha11/ir/` in the release tree. Keep the compiled source, examples, guest files, fixtures and smoke driver unchanged. Include the [source snapshot and observations](RELEASE11_CHECKS.md) for the checks you will require. Keep historical releases intact. The packager reads the current Git commit, requires a clean tracked tree and compares the published build and smoke records with the combined capture.
+Review the records before committing them under `evidence/alpha12/platforms/` and `evidence/alpha12/ir/` in the release tree. Keep the compiled source, examples, guest files, fixtures and smoke driver unchanged. Include the [source snapshot and observations](RELEASE12_CHECKS.md) for the checks you will require. Keep historical releases intact. The packager reads the current Git commit, requires a clean tracked tree and compares the published build and smoke records with the combined capture.
 
-For a distribution that includes the separate guest archive, set `GUEST` to the absolute path to the gzip-compressed Docker save archive of the pinned, untagged image. The alpha.11 distribution check requires this exact archive. To inspect the executables alone, use `--capture "$CAPTURE" --require capture` without `--dist`.
+For a distribution that includes the separate guest archive, set `GUEST` to the absolute path to the gzip-compressed Docker save archive of the pinned, untagged image. The alpha.12 distribution check requires this exact archive. To inspect the executables alone, use `--capture "$CAPTURE" --require capture` without `--dist`.
 
 ```sh
 DIST="$WORK/dist"
 python3 -EsB scripts/package.py --checkpoint --capture "$CAPTURE" \
   --zig "$ZIG_DIR" --out "$DIST" --guest "$GUEST"
-python3 -EsB scripts/check_release11.py --records evidence/alpha11 \
+python3 -EsB scripts/check_release12.py --records evidence/alpha12 \
   --capture "$CAPTURE" --dist "$DIST" --require capture --require dist
 ```
 
 `BUILD.json` records the checker, compiled source identity and separate build and packaging revisions. ZIP and TAR timestamps come from the source commit. Every member is read back and compared. The optional guest archive is checked against the image ID and all uncompressed layer digests. `SHA256SUMS` records integrity. Publisher signing and Apple notarization remain separate.
 
-Before delivery, [verify the paired LLVM ZIP](RELEASE11_CHECKS.md#2-check-downloads-and-the-paired-llvm-readback), run the [installation test](NATIVE_VALIDATION.md#test-the-installation-offline) on the exact single-platform downloads and check the [full evidence inventory](RELEASE11_CHECKS.md#3-bind-current-observations). The [alpha.9 capture](../evidence/alpha9/platforms/README.md) is a historical example. Earlier samples cannot establish a new build’s performance.
+Before delivery, [verify the paired LLVM ZIP](RELEASE12_CHECKS.md#2-check-downloads-and-the-paired-llvm-readback), run the [installation test](NATIVE_VALIDATION.md#test-the-installation-offline) on the exact single-platform downloads and check the [full evidence inventory](RELEASE12_CHECKS.md#3-bind-current-observations). The [alpha.9 capture](../evidence/alpha9/platforms/README.md) is a historical example. Earlier samples cannot establish a new build’s performance.
 
 ### Compact app downloads
 

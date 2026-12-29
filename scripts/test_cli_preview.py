@@ -36,9 +36,18 @@ class PreviewSummary(unittest.TestCase):
                     checkpoint=True, checker=p.checker, checker_source=p.identity, signing=SIGNING,
                     guest_image=p.image)
 
+    def test_alpha11_never_claims_the_new_build_metadata(self):
+        self.metadata.write_bytes(b"Unrelated metadata")
+        selected = replay.alpha11.records()
+        self.assertIn("Historical controller " + selected.header["revision"],
+                      replay.render(False, self.root, recorded_alpha11=True))
+        self.run_study.assert_called_once_with(selected, self.root / "evidence/alpha11/cli")
+        with self.assertRaises(ValueError):
+            replay.render(True, self.root, recorded_alpha11=True)
+
     def test_each_selection_joins_only_its_own_records(self):
         self.assertIn("Controller source " + self.release.header["revision"], replay.render(False, self.root))
-        self.run_study.assert_called_once_with(self.release, self.root / "evidence/alpha11/cli")
+        self.run_study.assert_called_once_with(self.release, self.root / "evidence/alpha12/cli")
         self.metadata.write_text(json.dumps(self.build()))
         self.assertIn("Source package " + "e"*40, replay.render(False, self.root))
         self.assertIn("Historical controller " + self.old.header["revision"], replay.render(True, self.root))

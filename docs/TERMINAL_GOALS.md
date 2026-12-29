@@ -8,7 +8,7 @@ Managed limits, spending controls, memory and storage budgets, context size and 
 
 ## In the terminal
 
-**Save a session from chat.** In the source preview after alpha.11, `/session new` starts recording future task references. To return, type `/sessions`, inspect a row with `/session 1` and use `/session open 1` to continue there. An open starts with fresh model context. [How session history works](SESSIONS.md#stay-in-the-terminal)
+**Save a session from chat.** In alpha.12, `/session new` starts recording future task references. To return, type `/sessions`, inspect a row with `/session 1` and use `/session open 1` to continue there. An open starts with fresh model context. [How session history works](SESSIONS.md#stay-in-the-terminal)
 
 Type `/` for commands. Use ↑ and ↓ to choose, Tab to fill in the command, and Esc to close the list. Enter on a partial name fills it in. Press Enter on a complete command to run it. Type `?` in an empty prompt for keyboard shortcuts. Use Ctrl+J for another line, Ctrl+U to clear the draft and ↑ in an empty prompt to recall a request. Ctrl or Alt plus an arrow moves by word in terminals that send these key sequences.
 
@@ -91,7 +91,7 @@ Use `/learning` to inspect the [repeated-question routine](LEARNING.md). Add **C
 | **s · Sandboxed** | Inspect eligible source in any folder. Edit private copies and run supported scripts in the offline Linux guest. No host commands or direct saves. | Current terminal only |
 | **f · Full access** | Read live paths and run programs directly as your OS user in any folder, with network access. This includes changing and deleting files. | Current terminal only |
 
-The source preview after alpha.11 groups Read only and Trusted under **Saved for this project**. Sandboxed and Full access appear under **This chat only**. A managed policy can hide choices it prevents. Typing a hidden letter cannot grant the missing rights. Pressing Enter alone never accepts a choice.
+Alpha.12 groups Read only and Trusted under **Saved for this project**. Sandboxed and Full access appear under **This chat only**. A managed policy can hide choices it prevents. Typing a hidden letter cannot grant the missing rights. Pressing Enter alone never accepts a choice.
 
 **n** cancels. Each choice can share your prompt, permitted source including untracked code and tool results with the selected model. Sandboxed and Full access are unavailable under a managed policy. When you change permissions, the new choice applies to subsequent actions. It cannot undo a previous operation or recall data that has already been sent.
 
@@ -145,7 +145,7 @@ Each script can return up to **4 KiB per stream**. Both stdout and stderr must b
 
 The model can start at the project, a subfolder or a sibling under the same parent. A script with missing dependencies may still fail. For files farther apart, Bolt also supports private names such as `project/` and `folder1/`, as in alpha.10. Each run uses one layout. A name that could choose two scripts is refused. Review and export always use the stable private names.
 
-**Source preview after alpha.11.** In `apps/store`, ask “Run @./bill.mjs against @"../../packages/Core Kit/fees.mjs" after increasing the fee by 35.” Bolt preserves that import in the guest by recreating just the branches needed for the files opened this turn. It can also start a script in the other branch. Choosing a working directory never adds files to the guest. If the layout would have to extend to the filesystem root, or names conflict, use the separate copy names. [See the checked examples](../evidence/development/nested12/README.md).
+**Nested imports in alpha.12.** In `apps/store`, ask “Run @./bill.mjs against @"../../packages/Core Kit/fees.mjs" after increasing the fee by 35.” Bolt preserves that import in the guest by recreating just the branches needed for the files opened this turn. It can also start a script in the other branch. Choosing a working directory never adds files to the guest. If the layout would have to extend to the filesystem root, or names conflict, use the separate copy names. [See the checked examples](../evidence/development/nested12/README.md).
 
 The working set has an 8 MiB copy allowance, 256 active spans and a 160 KiB combined diff. The current guest accepts 64 source files, 128 KiB per source and 512 KiB of packed input including metadata and the driver. These are limits on a single isolated launch. They do not limit how many files a project can have. Each output stream has a 4 KiB limit. Bolt reports when inputs or results do not fit.
 
