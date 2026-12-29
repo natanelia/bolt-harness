@@ -85,7 +85,7 @@ def comparison(cases):
 def render(build):
     import check_pricing12 as study
     import check_release12 as preview
-    import check_release13 as download
+    import check_release14 as download
     # The new source package includes the earlier experiment unchanged.
     result = study.audit_report(preview.LAB, build)
     delivery = preview.LAB / "pricing/checkout.patch"

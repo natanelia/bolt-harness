@@ -63,7 +63,7 @@
           </div>
           <a class="play" href="#demo"><span>See examples</span><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
         </div>
-        <p id="preview-build">Unsigned preview · 5.0.0-alpha.13<span></span></p>
+        <p id="preview-build">Unsigned preview · 5.0.0-alpha.14<span></span></p>
         <a class="sample" href="#demo" aria-label="View diff for a simulated checkout repair on Linux">
           <span class="sample-bar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>bolt <b>~/checkout</b></span><small>Example</small></span>
           <span class="sample-text">
@@ -282,7 +282,7 @@
             <summary>How do I get started?</summary>
             <p><strong>On macOS</strong>, download the <a class="inline" href="#download">universal installer</a>. Check its SHA-256, open the .pkg and follow Apple Installer. Open Terminal in your project and run <code>bh</code>. This preview is unsigned and unnotarized. If macOS blocks it, leave your security settings intact.</p>
             <p><strong>Using an archive?</strong> Extract the download outside your project. Run the extracted <code>bh</code> or <code>bh.exe</code> from your project’s terminal using its full path.</p>
-            <p>In Bolt, type <code>/login</code> and choose ChatGPT or <a class="inline" href="#bedrock">Amazon Bedrock</a>. Ask a question or describe a change, then choose your project permissions.</p>
+            <p>In Bolt, type <code>/login</code> and choose <code>/openai</code> for ChatGPT or <code>/bedrock</code> for <a class="inline" href="#bedrock">Amazon Bedrock</a>. Ask a question or describe a change, then choose your project permissions.</p>
           </details>
           <details>
             <summary>Can I use my ChatGPT account?</summary>
@@ -290,7 +290,7 @@
           </details>
           <details id="bedrock">
             <summary>How do I use Amazon Bedrock?</summary>
-            <p>Type <code>/login bedrock</code> in Bolt. Choose an existing AWS profile or enter a Bedrock API key at the hidden prompt. Pick a model and confirm AWS charges. <a class="inline" href="bedrock.html">See the setup guide</a>.</p>
+            <p>Type <code>/bedrock</code> or <code>/login bedrock</code> in Bolt. Choose an existing AWS profile or enter a Bedrock API key at the hidden prompt. Pick a model and confirm AWS charges. <a class="inline" href="bedrock.html">See the setup guide</a>.</p>
           </details>
           <details>
             <summary>Can I work in two folders at once?</summary>
@@ -328,34 +328,34 @@
           </details>
           <details>
             <summary>Can Bolt run my tests?</summary>
-            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.13-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. Bolt runs the same registered checks before and after a repair. In Sandboxed, the guest runs supported scripts on copies opened for that request. Its output is unverified. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
+            <p>On Linux x86-64, install the <a class="inline" href="downloads/Bolt-5.0.0-alpha.14-preview-linux-guest.tar.gz" download>Linux test guest</a> to run supported Python, JavaScript and TypeScript checks in isolation. Bolt runs the same registered checks before and after a repair. In Sandboxed, the guest runs supported scripts on copies opened for that request. Its output is unverified. Commands in Full access run outside this isolation and do not receive an independent verification.</p>
           </details>
         </div>
       </div>
     </section>
     <section class="downloads section" id="download" aria-labelledby="download-heading">
       <div class="bound">
-        <div class="download-title"><h2 id="download-heading">Start coding with Bolt.</h2><p class="overline" data-download>5.0.0-alpha.13</p></div>
+        <div class="download-title"><h2 id="download-heading">Start coding with Bolt.</h2><p class="overline" data-download>5.0.0-alpha.14</p></div>
         <p class="intro">Download the preview for macOS, Windows or Linux.</p>
         <div class="systems">
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#macos"/></svg>macOS 13+</h3>
-            <a href="downloads/Bolt-5.0.0-alpha.13-macos-universal.pkg" data-os="macOS" download>Installer · Apple Silicon &amp; Intel <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.14-macos-universal.pkg" data-os="macOS" download>Installer · Apple Silicon &amp; Intel <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#windows"/></svg>Windows</h3>
-            <a href="downloads/Bolt-5.0.0-alpha.13-preview-app-windows-x86_64.zip" data-os="Windows" download>x64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
-            <a href="downloads/Bolt-5.0.0-alpha.13-preview-app-windows-arm64.zip" data-os="Windows" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.14-preview-app-windows-x86_64.zip" data-os="Windows" download>x64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.14-preview-app-windows-arm64.zip" data-os="Windows" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
           <div><h3><svg class="ico os" aria-hidden="true"><use href="#linux"/></svg>Linux</h3>
-            <a href="downloads/Bolt-5.0.0-alpha.13-preview-app-linux-x86_64.tar.gz" data-os="Linux" download>x86-64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
-            <a href="downloads/Bolt-5.0.0-alpha.13-preview-app-linux-arm64.tar.gz" data-os="Linux" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.14-preview-app-linux-x86_64.tar.gz" data-os="Linux" download>x86-64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+            <a href="downloads/Bolt-5.0.0-alpha.14-preview-app-linux-arm64.tar.gz" data-os="Linux" download>ARM64 <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           </div>
         </div>
         <p class="support"><strong>Mac installer</strong> · Open the .pkg, then launch <code>bh</code> in Terminal. It installs <code>/usr/local/bin/bh</code> and stops if that command already exists. The package is unnotarized and may be blocked by macOS.</p>
         <p class="support">Unsigned preview builds. Check the SHA-256 before use. Native testing covers Linux x86-64. Cross-compiled builds for other platforms still need native validation.</p>
         <div class="extras">
-          <a href="downloads/Bolt-5.0.0-alpha.13-preview-app-macos-universal.tar.gz" download>Portable Mac archive</a>
-          <a href="downloads/Bolt-5.0.0-alpha.13-preview-linux-guest.tar.gz" download>Linux test guest <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
-          <a href="downloads/Bolt-5.0.0-alpha.13-preview-source.zip" download>Source code <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+          <a href="downloads/Bolt-5.0.0-alpha.14-preview-app-macos-universal.tar.gz" download>Portable Mac archive</a>
+          <a href="downloads/Bolt-5.0.0-alpha.14-preview-linux-guest.tar.gz" download>Linux test guest <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
+          <a href="downloads/Bolt-5.0.0-alpha.14-preview-source.zip" download>Source code <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
           <a href="downloads/SHA256SUMS" download>Checksums <svg class="ico" aria-hidden="true"><use href="#down"/></svg></a>
         </div>
       </div>

@@ -2,6 +2,22 @@
 
 The IR belongs to the `bh` harness. These builds compile Rust and its dependencies. They do not download a model, send a prompt or execute code from a selected project.
 
+## Alpha.14 module inventory
+
+Each [checkpoint build](../evidence/alpha14/platforms/builds.jsonl) at `00a9357` emitted the executable and IR in one compiler invocation. Controller columns cover `bh.ll`. On Linux x86-64 the separate `bolt-core` module contains 217 definitions. The [module manifests](../evidence/alpha14/ir/) list targets, sizes and hashes.
+
+| Target | Modules | Controller functions | Controller IR bytes | Total IR bytes | Executable bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| linux-x86_64 | 98 | 3,837 | 201,629,925 | 273,656,094 | 9,139,040 |
+| linux-arm64 | 97 | 3,770 | 196,990,964 | 268,045,654 | 7,676,336 |
+| macos-arm64 | 95 | 3,716 | 195,992,660 | 265,116,647 | 9,016,304 |
+| macos-x86_64 | 96 | 3,718 | 197,560,807 | 267,762,147 | 10,144,728 |
+| windows-x86_64 | 101 | 3,697 | 192,688,923 | 263,535,345 | 8,701,440 |
+| windows-arm64 | 102 | 3,696 | 190,305,372 | 259,790,695 | 7,178,752 |
+| All targets | 589 | 22,434 | 1,175,168,651 | 1,597,906,582 | 51,856,600 |
+
+The companion `Bolt-5.0.0-alpha.14-all-llvm-ir.zip` contains all six targets and two function indexes per target. Its size is 176,307,454 bytes. Its SHA-256 digest is `d6c0333ffb9048a89c42561a2759a005990608a6ce9608dfab1b4fec848382f5`.
+
 ## Alpha.13 module inventory
 
 Each [checkpoint build](../evidence/alpha13/platforms/builds.jsonl) at `1585cc9` emitted the executable and IR in one compiler invocation. Controller columns cover `bh.ll`. On Linux x86-64 the separate `bolt-core` module contains 217 definitions. The [module manifests](../evidence/alpha13/ir/) list targets, sizes and hashes.
@@ -183,8 +199,8 @@ Use the matching Linux x86-64 Rust 1.100.1 toolchain with its LLVM 23.1.5 shared
 
 ```sh
 python3 -EsB scripts/verify_release.py \
-  dist/alpha13/Bolt-5.0.0-alpha.13-preview-all.zip \
-  dist/alpha13/ir/Bolt-5.0.0-alpha.13-all-llvm-ir.zip \
+  dist/alpha14/Bolt-5.0.0-alpha.14-preview-all.zip \
+  dist/alpha14/ir/Bolt-5.0.0-alpha.14-all-llvm-ir.zip \
   --out readback.json
 ```
 

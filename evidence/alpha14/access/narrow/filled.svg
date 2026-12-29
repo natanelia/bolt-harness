@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="534" height="144" viewBox="0 0 534 144" role="img" aria-labelledby="title desc">
+<title id="title">Bolt 5.0.0-alpha.14 · Review the selected reference before sending</title>
+<desc id="desc">╭─────────────────────────────────────────────────╮
+│  Why is shipping free? @../billing/fees.py      │
+│  / Commands                          Enter ↵    │
+╰─────────────────────────────────────────────────╯
+  Sandboxed · Local · checkout          ? shortcuts</desc>
+<rect width="534" height="144" fill="#0d1726"/>
+<g font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" font-size="16.6" stroke-width="1.25">
+<path stroke="#9daec5" fill="none" d="M17 36Q17 24 29 24H505Q517 24 517 36"/>
+<path stroke="#9daec5" d="M17 36v24"/>
+<text x="42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302 312 322 332 342 352 362 372 382 392 402 412 422 432 442" y="54" fill="#eaf0fa">Why is shipping free? @../billing/fees.py</text>
+<path stroke="#9daec5" d="M517 36v24"/>
+<path stroke="#9daec5" d="M17 60v24"/><text x="42 52 62 72 82 92 102 112 122 132" y="78" fill="#9daec5">/ Commands</text>
+<text x="402 412 422 432 442 452 462" y="78" fill="#5fafff" font-weight="bold">Enter ↵</text>
+<path stroke="#9daec5" d="M517 60v24"/>
+<path stroke="#9daec5" fill="none" d="M17 84Q17 96 29 96H505Q517 96 517 84"/>
+<text x="32 42 52 62 72 82 92 102 112 122 132 142 152 162 172 182 192 202 212 222 232 242 252 262 272 282 292 302" y="126" fill="#9daec5">Sandboxed · Local · checkout</text><text x="412 422 432 442 452 462 472 482 492 502 512" y="126" fill="#9daec5">? shortcuts</text>
+<rect x="451" y="39" width="1.5" height="19" fill="#5fafff"/>
+</g>
+</svg>

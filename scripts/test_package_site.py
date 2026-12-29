@@ -12,10 +12,10 @@ import zipfile
 import package_site as web
 
 
-VERSION = "5.0.0-alpha.13"
+VERSION = "5.0.0-alpha.14"
 LABEL = '<span data-study>Bolt 5.0.0-alpha.7 · <code data-measure="revision">53bdf00</code></span>'.encode()
 HOME = LABEL.replace(b"alpha.7", b"alpha.12").replace(b"53bdf00", b"b0ab6b8")
-DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.13</p>'
+DOWNLOAD = b'<p class="overline" data-download>5.0.0-alpha.14</p>'
 PREFIX = f"Bolt-{VERSION}-preview-"
 SAMPLES = "evidence/alpha7/cli/pss.jsonl"
 GUIDE = "docs/BENCH_READ_TASK.md"
@@ -123,7 +123,7 @@ class SitePackage(unittest.TestCase):
     def test_mac_installer_belongs_to_this_release_and_portable_app(self):
         installer = self.root / f"Bolt-{VERSION}-macos-universal.pkg"
         installer.write_bytes(b"pkg")
-        record = self.root / "evidence/alpha13/downloads/installer.json"
+        record = self.root / "evidence/alpha14/downloads/installer.json"
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(dict(file=installer.name, version=VERSION, bytes=3,
                                          sha256=web.sha(b"pkg"), app_sha256=web.sha(b"app"))))
@@ -230,7 +230,7 @@ class SitePackage(unittest.TestCase):
 
     def test_specific_download_and_historical_study_pair(self):
         self.assertEqual(web.site_evidence.study_scope(VERSION, self.site), "evidence/alpha7/")
-        for other in ("5.0.0-alpha.14", "5.0.0-alpha.12", "5.0.0-alpha.10", "5.0.0-alpha.9", "5.0.0-alpha.8", "5.0.0-alpha.7", "5.0.0"):
+        for other in ("5.0.0-alpha.15", "5.0.0-alpha.13", "5.0.0-alpha.12", "5.0.0-alpha.10", "5.0.0-alpha.9", "5.0.0-alpha.8", "5.0.0-alpha.7", "5.0.0"):
             with self.assertRaisesRegex(ValueError, "measured versions"):
                 web.site_evidence.study_scope(other, self.site)
         for name in ("index.html", "checkout.html", "measurements.html"):

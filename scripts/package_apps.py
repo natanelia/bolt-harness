@@ -12,7 +12,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_package_examples as packages
-import check_release13 as release
+import check_release14 as release
 import package
 from package import SUMS, checksums, require, sha
 

@@ -1,7 +1,7 @@
 {
-  "binary_sha256": "137e42bc338b726b4a30545c7ebafe0ff7c6b8bb5fd24d5c9067dd95e07afaa8",
+  "binary_sha256": "e4fb827a42bcec7b64c055ceacb212d0244b651dd6108256b896b479a34bb783",
   "columns": 52,
-  "driver_sha256": "afdbc185c712a8fdbdb9128e3fdf08cb5c64f898aab6a7ae48c2bf21fedfd1ef",
+  "driver_sha256": "3d5895017d7b0827781ae17397f9a543348aa9add361cde2485a1e0062d9938c",
   "images": {
     "answer": {
       "checks": 0,
@@ -16,7 +16,7 @@
       "height": 432,
       "host_changes": false,
       "rows": 17,
-      "sha256": "92cc29b2ee5b8837ac246ab471862853aa131cb727d2ac473968af3c4f8ac93c",
+      "sha256": "a51d0bc23d2fb5553c140ce7895ac2b1decd752a9d2e56e85aab89d00b74296a",
       "status": "answered",
       "width": 534
     },
@@ -31,7 +31,7 @@
       "host_changes": false,
       "private_edits": 1,
       "rows": 20,
-      "sha256": "04fc3f99368eef7747dbbe609b2b0eaa7320b380015f442678b66688817c97dc",
+      "sha256": "abd8183fc7264f75bc14b4fe207a5147b972e0559e7a8c45d0c25950135aa39e",
       "status": "partial",
       "width": 534
     },
@@ -45,7 +45,7 @@
       "height": 456,
       "host_changes": true,
       "rows": 18,
-      "sha256": "fe9ffdd626756123f0651b5e42e2d8f6dfb629f4bbc1b9d685dc8a00f8975a01",
+      "sha256": "c1d0381ba4b19655a6e974e65f69f16cd8bcb0a632a4fc00902afdfdfda815d1",
       "status": "partial",
       "width": 534
     },
@@ -56,7 +56,7 @@
       ],
       "height": 264,
       "rows": 10,
-      "sha256": "c5333aff81e335efa9ede294066aad9a25aa2359223a44ce2231f0c1db109d9d",
+      "sha256": "72d8bdea42cc9254a276e1dfbe6e0279343e877aea61ec2195acde7c9d984c3b",
       "width": 534
     }
   },
@@ -65,5 +65,5 @@
   "provider": "scripted local peer",
   "schema": "bolt.chat-capture/1",
   "terminal_rows": 32,
-  "version": "5.0.0-alpha.13"
+  "version": "5.0.0-alpha.14"
 }

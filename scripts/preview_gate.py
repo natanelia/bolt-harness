@@ -59,8 +59,8 @@ def audit(pins, path, *, binary=None, capture=None, dist=None, apps=None, llvm=N
           checkout=None, prefix=None, witness=None, local=None, required=()):
     # Explicit imports follow trusted controller pins. Never resolve a driver
     # by a name, path or version found in the supplied recordings.
-    require(pins.VERSION in ("5.0.0-alpha.11", "5.0.0-alpha.12", "5.0.0-alpha.13"), "Unknown preview")
-    if pins.VERSION == "5.0.0-alpha.13":
+    require(pins.VERSION in ("5.0.0-alpha.11", "5.0.0-alpha.12", "5.0.0-alpha.13", "5.0.0-alpha.14"), "Unknown preview")
+    if pins.VERSION in ("5.0.0-alpha.13", "5.0.0-alpha.14"):
         require(not any((runtime, upgrade, cli, interactive, files, stress, checkout, prefix, witness, local)),
                 "Use the matching release for these historical experiments")
     latest = pins.VERSION == "5.0.0-alpha.12"

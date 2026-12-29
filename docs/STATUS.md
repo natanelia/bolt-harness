@@ -1,18 +1,18 @@
 # Bolt 5.0 implementation status
 
-29 December 2026 · Unsigned preview 5.0.0-alpha.13 · [Master PRD, revision 3](PRD.md)
+29 December 2026 · Unsigned preview 5.0.0-alpha.14 · [Master PRD, revision 3](PRD.md)
 
-[Alpha.13 release checks](../evidence/alpha13/README.md) · [Bedrock setup](BEDROCK_START.md) · [Measurements from alpha.12](../evidence/alpha12/RESULTS.md)
+[Alpha.14 release checks](../evidence/alpha14/README.md) · [Bedrock setup](BEDROCK_START.md) · [Measurements from alpha.12](../evidence/alpha12/RESULTS.md)
 
 **Gate B remains open.** Bolt can investigate a bug, carry a private draft through later turns and deliver an inert patch for review. The same checker accepts an external diff. A verified result applies to the recorded checks and revision. Independent grading, native host coverage, live model quality, provider costs and developer acceptance still limit release.
 
-## What changed in alpha.13
+## What changed in alpha.14
 
-**Connect from the composer.** Type `/login` to choose ChatGPT or Amazon Bedrock. Use `/login bedrock` to search existing AWS profiles, pick a region and model, and confirm AWS billing. IAM profiles work directly. A current AWS CLI v2 handles supported SSO, login and role profiles. A hidden prompt accepts a Bedrock API key. Bolt can remember the selection. Check `/login status` or disconnect with `/logout bedrock`.
+**Connect from the composer.** Type `/login` to see `/openai` for ChatGPT and `/bedrock` for AWS. Select a suggestion or type the shortcut directly. Use `/login bedrock` to search existing AWS profiles, pick a region and model, and confirm AWS billing. IAM profiles work directly. A current AWS CLI v2 handles supported SSO, login and role profiles. A hidden prompt accepts a Bedrock API key. Bolt can remember the selection. Check `/login status` or disconnect with `/logout bedrock`.
 
 **Keep control of your draft.** If you tried to send a question before connecting, `/edit` brings it back after sign-in. Review the text and send it when ready. Changing providers does not forward that question.
 
-The [terminal exercise](../evidence/alpha13/README.md#sign-in) used temporary accounts and a local peer. Live AWS entitlements, SSO browser completion, model quality and charges remain unmeasured.
+The [terminal exercise](../evidence/alpha14/README.md#sign-in) used temporary accounts and a local peer. Live AWS entitlements, SSO browser completion, model quality and charges remain unmeasured.
 
 ## What changed in alpha.12
 

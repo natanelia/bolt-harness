@@ -1,6 +1,6 @@
 # Bolt website
 
-Open [index.html](../website/index.html) directly to preview the site for **Bolt 5.0.0-alpha.13**. The pages run locally without a build, account or model. They make no third-party requests. Real downloads are staged separately in `website/downloads/`. The primary button shows the selected build and architecture where detectable. Review the platform selector before downloading, especially on ARM64 systems whose browser reports an x86 platform.
+Open [index.html](../website/index.html) directly to preview the site for **Bolt 5.0.0-alpha.14**. The pages run locally without a build, account or model. They make no third-party requests. Real downloads are staged separately in `website/downloads/`. The primary button shows the selected build and architecture where detectable. Review the platform selector before downloading, especially on ARM64 systems whose browser reports an x86 platform.
 
 The homepage presents Bolt as a terminal AI coding harness. One chat handles questions and edits. Users describe the goal, then the agent decides when to inspect a file, change it or use an approved check. The example uses a session-only Sandboxed draft across folders. The FAQ explains which operations are available under each [permission](TERMINAL_GOALS.md#project-permissions). Keep Linux guest checks distinct from commands that run directly on the host. Feature descriptions refer to the current preview. Historical results always carry their measured version.
 
@@ -20,7 +20,7 @@ The separate [checkout comparison](../website/checkout.html) uses [alpha.12 rech
 
 ## Read the benchmarks
 
-[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.12 at `b0ab6b8`. Each offers the alpha.11, alpha.10, alpha.9, alpha.8 and alpha.7 studies independently. The alpha.12 records belong to the earlier Linux x86-64 executable. The current installer and terminal gallery use alpha.13. Each other version describes its own build. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
+[Study](../website/measurements.html#compare) compares Bolt, Codex, Claude Code, Antigravity and Pi. [Tool study](../website/measurements.html#lab) covers startup, six search workloads and eight excerpts from a 32 MiB file. Both selectors start on alpha.12 at `b0ab6b8`. Each offers the alpha.11, alpha.10, alpha.9, alpha.8 and alpha.7 studies independently. The alpha.12 records belong to the earlier Linux x86-64 executable. The current installer and terminal gallery use alpha.14. Each other version describes its own build. Antigravity lacked a matching offline provider for the read and edit trials. Its rows show why those values are missing. These workloads cannot predict time to a correct fix.
 
 The homepage and [first prompt table](../website/measurements.html#prompt) use the same 100 default launches with warm caches on Linux x86-64. Median time was 0.76 ms and median proportional set size was 1.72 MiB. No model ran. The five-CLI screen test and peak RSS read trial use separate launches. They measure different endpoints.
 
@@ -38,7 +38,7 @@ python3 -EsB scripts/render_access.py "$BH" --columns 80 --out "$shots/access-de
 python3 -EsB scripts/render_access.py "$BH" --columns 52 --out "$shots/access-narrow"
 ```
 
-Inspect the SVGs and compare the two capture receipts. Stage all four SVGs and the matching capture.json for each width in the respective `website/assets/terminal/` directory. Keep each permission walkthrough under `evidence/alpha13/access/` and copy its three SVGs to `website/assets/access/` with the appropriate width prefix. Use `--capture-binary "$BH"` with the website check to bind the screenshots to the release.
+Inspect the SVGs and compare the two capture receipts. Stage all four SVGs and the matching capture.json for each width in the respective `website/assets/terminal/` directory. Keep each permission walkthrough under `evidence/alpha14/access/` and copy its three SVGs to `website/assets/access/` with the appropriate width prefix. Use `--capture-binary "$BH"` with the website check to bind the screenshots to the release.
 
 ## Verify and package
 
@@ -56,14 +56,14 @@ The first command checks alpha.12, alpha.11 and alpha.10 against their individua
 
 The website check validates local links, anchors, download names and example evidence. Each status bar sample comes from the checkout receipt. Every file chart counts wins by joining raw records on trial number, excluding the warm-up. It checks the default and optional searches separately. With Playwright and Chromium installed, add `--browser` for offline charts, bottom bar interaction, keyboard navigation, forced colors, seven simulated platform hints, 19 responsive layouts and the no-script fallback. Use `--chromium PATH` to choose a browser. Add `--require-downloads` to verify staged archives against `SHA256SUMS`. Local checksums do not authenticate a publisher.
 
-Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). After [building the compact app downloads](BUILD.md#compact-app-downloads) in `dist/alpha13/apps`, [build the Mac installer](MAC_INSTALLER.md#offline-rebuild) and verify its receipt in `evidence/alpha13/downloads/installer.json`. Choose fresh ZIP names.
+Commit reviewed assets and evidence before [packaging verified builds](BUILD.md#package-verified-builds). After [building the compact app downloads](BUILD.md#compact-app-downloads) in `dist/alpha14/apps`, [build the Mac installer](MAC_INSTALLER.md#offline-rebuild) and verify its receipt in `evidence/alpha14/downloads/installer.json`. Choose fresh ZIP names.
 
 ```sh
 python3 -EsB scripts/site_evidence.py --archive dist/bolt-measurements.zip
-python3 -EsB scripts/package_site.py --distribution dist/alpha13 --apps dist/alpha13/apps \
-  --mac-installer dist/alpha13/installer/Bolt-5.0.0-alpha.13-macos-universal.pkg \
+python3 -EsB scripts/package_site.py --distribution dist/alpha14 --apps dist/alpha14/apps \
+  --mac-installer dist/alpha14/installer/Bolt-5.0.0-alpha.14-macos-universal.pkg \
   --measurements dist/bolt-measurements.zip \
-  --out dist/Bolt-5.0.0-alpha.13-website.zip
+  --out dist/Bolt-5.0.0-alpha.14-website.zip
 ```
 
 The packager compares committed assets and audited reports with the source ZIP, verifies downloads and reads back the finished archive. The local ZIP includes five compact platform apps, the Mac installer, the Linux guest, source, measurements and checksums. Nothing is published.

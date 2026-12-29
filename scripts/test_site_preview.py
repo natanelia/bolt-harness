@@ -7,7 +7,7 @@ import check_website as browser
 
 import site_preview as site
 import check_release12
-import check_release13
+import check_release14
 
 
 class WebsitePreview(unittest.TestCase):
@@ -79,7 +79,7 @@ class WebsitePreview(unittest.TestCase):
                             ("measurements.html", b"cli-alpha10.js"),
                             ("assets/access/narrow-picker.svg", b"fees.py"),
                             ("assets/terminal/desktop/draft.svg", b"Sandboxed"),
-                            ("assets/terminal/phone/capture.json", check_release13.EXECUTABLE.encode()),
+                            ("assets/terminal/phone/capture.json", check_release14.EXECUTABLE.encode()),
                             (site.PREVIOUS.name, b'"parallel"'),
                             ("measurements.html", b"evidence/alpha10/cli"),
                             ("measurements.html", b"evidence/alpha10/files"),

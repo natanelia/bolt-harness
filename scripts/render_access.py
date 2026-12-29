@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture the alpha.13 permission picker, folder completion and unsent prompt from a Linux PTY."""
+"""Capture the alpha.14 permission picker, folder completion and unsent prompt from a Linux PTY."""
 import argparse
 from hashlib import sha256
 from html import escape
@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
-import check_release13 as release
+import check_release14 as release
 import render_chat as chat
 from render_chat import CELL, COLORS, ROW, glyphs, require, tty
 

@@ -13,7 +13,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "website"
 # Validate the deployed build independently of unreleased controller changes.
-PUBLISHED = "5.0.0-alpha.13"
+PUBLISHED = "5.0.0-alpha.14"
 INSTALLER = f"Bolt-{PUBLISHED}-macos-universal.pkg"
 PAGES = ("index.html", "measurements.html", "checkout.html")
 HEADLINE = "Your model, ready to code."
@@ -121,7 +121,7 @@ def downloads(names, required):
         entry = re.fullmatch(r"([0-9a-fA-F]{64}) [ *](?:\./)?(.+)", line)
         require(entry and entry[2] not in sums, "Malformed or duplicate SHA256SUMS entry")
         sums[entry[2]] = entry[1].lower()
-    record = json.loads((ROOT / "evidence/alpha13/downloads/installer.json").read_bytes())
+    record = json.loads((ROOT / "evidence/alpha14/downloads/installer.json").read_bytes())
     require(record["file"] == INSTALLER and sums.get(INSTALLER) == record["sha256"],
             "Unexpected macOS installer digest")
     for name in sorted(names - {"SHA256SUMS"}):

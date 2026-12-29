@@ -30,7 +30,7 @@ TARGET = ROOT / "website" / "measurement-data.js"
 CONTROL = "fdf7b23"
 REVISION = study.CODE[:7]
 # Shipping another build must never relabel the earlier prompt or CLI trials.
-DOWNLOAD_VERSION = "5.0.0-alpha.13"
+DOWNLOAD_VERSION = "5.0.0-alpha.14"
 CURRENT_VERSION = "5.0.0-alpha.12"
 CURRENT_REVISION = "b0ab6b8"
 PREVIOUS_VERSION = "5.0.0-alpha.11"

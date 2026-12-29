@@ -6,7 +6,7 @@
 
 ![Bolt showing a private diff that changes shipping from $5.50 to $6 in a neighboring folder. Neither project was saved.](website/assets/terminal/desktop/draft.svg)
 
-*Sandboxed in Bolt 5.0.0-alpha.13. This terminal capture used scripted model replies. No tests ran.* [Narrow terminal](website/assets/terminal/phone/draft.svg) · [Saved edit](website/assets/terminal/desktop/patch.svg)
+*Sandboxed in Bolt 5.0.0-alpha.14. This terminal capture used scripted model replies. No tests ran.* [Narrow terminal](website/assets/terminal/phone/draft.svg) · [Saved edit](website/assets/terminal/desktop/patch.svg)
 
 ## Start a chat
 
@@ -32,7 +32,7 @@ Start Bolt in a project folder using the full path to the executable. To try the
 
 **Before sending a message**, check the selected model. Even with Sandboxed access, the model can receive your message, recent conversation, permitted source (including untracked code), paths and tool results. Cloud requests can use quota or credits. [Account and data details](docs/CHATGPT.md#what-the-direct-provider-sends)
 
-1. Type `/login` to choose **Amazon Bedrock** or **ChatGPT**. In the alpha.14 development build, you can also type `/bedrock` to [choose your AWS profile](docs/BEDROCK_START.md) or `/openai` to sign in with your ChatGPT plan. AWS charges apply to Bedrock model calls.
+1. Type `/login` to choose **Amazon Bedrock** or **ChatGPT**. In the alpha.14 preview, you can also type `/bedrock` to [choose your AWS profile](docs/BEDROCK_START.md) or `/openai` to sign in with your ChatGPT plan. AWS charges apply to Bedrock model calls.
 2. Enter `/permissions`, type **r** and press Enter for **Read only**. Check the folder and model with `/show`.
 3. Ask in plain language.
 
@@ -52,7 +52,7 @@ Choose **Sandboxed** to keep your project open and work with source elsewhere on
 
 Bolt can send those lines and related source to the model you chose. The originals stay untouched. Use `/find @../billing fee` or `/view ../billing/fees.ts:3-7` to look locally without sending a message. Hidden files, links, sensitive paths and unsupported files are excluded. [How private drafts and isolated runs work](docs/TERMINAL_GOALS.md#work-across-folders)
 
-**Find a file as you type.** In Sandboxed, type `@../billing/` and press Tab. Choose a name with the arrow keys and press Tab to fill in the reference. Check the message before you press Enter. [See what the picker looks like](evidence/alpha13/access/README.md)
+**Find a file as you type.** In Sandboxed, type `@../billing/` and press Tab. Choose a name with the arrow keys and press Tab to fill in the reference. Check the message before you press Enter. [See what the picker looks like](evidence/alpha14/access/README.md)
 
 ## What can Bolt change?
 
@@ -103,9 +103,9 @@ Each request can send selected excerpts and tool results to AWS. Each decision r
 
 ## Choose a build
 
-[App downloads and first run](evidence/alpha13/README.md#downloads) · [Linux local model option](evidence/alpha12/downloads/local/README.md)
+[App downloads and first run](evidence/alpha14/README.md#downloads) · [Linux local model option](evidence/alpha12/downloads/local/README.md)
 
-For the smallest download, choose the `Bolt-5.0.0-alpha.13-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
+For the smallest download, choose the `Bolt-5.0.0-alpha.14-preview-app-` archive for your computer. [Check its SHA-256 and extract it](docs/NATIVE_VALIDATION.md#verify-and-unpack) into a new folder outside your projects. Use an independently trusted copy of `SHA256SUMS` and respect your OS security warnings.
 
 | Computer | App archive ending | Tested in this preview |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ For the smallest download, choose the `Bolt-5.0.0-alpha.13-preview-app-` archive
 
 **Building from source** requires Rust 1.91 or later, Cargo, a C toolchain and a linker. In the repository root, run `cargo build --locked --release --features checkpoint`. Start `./target/release/bh` or `.\target\release\bh.exe` from that same folder. [Build instructions and faster development builds](docs/BUILD.md)
 
-The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha13/README.md#platform-checks) · [Installation checks](docs/BUILD.md#compact-app-downloads)
+The full developer packages include the source, tests, docs and evidence. In the combined archive use the matching executable under `bin/`, such as `bin/macos-universal/bh` or `bin/windows-x86_64/bh.exe`. The source ZIP has no executable. [Platform checks](evidence/alpha14/README.md#platform-checks) · [Installation checks](docs/BUILD.md#compact-app-downloads)
 
 ## For developers
 

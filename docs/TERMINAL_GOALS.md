@@ -8,7 +8,7 @@ Managed limits, spending controls, memory and storage budgets, context size and 
 
 ## In the terminal
 
-**Choose a provider.** Starting with the alpha.14 development build, typing `/login` shows `/bedrock` for Amazon Bedrock and `/openai` for your ChatGPT plan. Press Space to show only providers, then type the first few letters or use ↑ and ↓. Tab fills the choice and Enter starts sign-in. You can also type either shortcut directly. The menu uses local hints and makes no network requests.
+**Choose a provider.** Starting with the alpha.14 preview, typing `/login` shows `/bedrock` for Amazon Bedrock and `/openai` for your ChatGPT plan. Press Space to show only providers, then type the first few letters or use ↑ and ↓. Tab fills the choice and Enter starts sign-in. You can also type either shortcut directly. The menu uses local hints and makes no network requests.
 
 Press Enter on `/login` to open the numbered picker. The earlier `/login bedrock`, `/login chatgpt` and `/login status` commands still work.
 
@@ -80,7 +80,7 @@ A normal project request starts with a shortlist of up to 24 approved files and 
 
 ## Project permissions
 
-[See all four choices and the file picker](../evidence/alpha13/access/README.md). Connect a model first. Use `/login` to choose ChatGPT or Bedrock, then `/permissions`. The choice applies to the selected provider.
+[See all four choices and the file picker](../evidence/alpha14/access/README.md). Connect a model first. Use `/login` to choose ChatGPT or Bedrock, then `/permissions`. The choice applies to the selected provider.
 
 Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/permissions` to change access or `/untrust` to remove the saved decision. The default bottom bar shows your selection. Change permissions between messages to keep the chat, sign-in and usage totals. This sends no model request. Provider cache reuse is never guaranteed.
 

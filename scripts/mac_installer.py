@@ -17,10 +17,10 @@ import xml.etree.ElementTree as ET
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "5.0.0-alpha.13"
+VERSION = "5.0.0-alpha.14"
 APP = f"Bolt-{VERSION}-preview-app-macos-universal"
 PACKAGE = f"Bolt-{VERSION}-macos-universal.pkg"
-BINARY_SHA = "a05f6158dc225166fce785d382916dd2a92fc517aba5680562274e8eee636e6f"
+BINARY_SHA = "0aaa5936973e7f827e19268c5101b0a0614a74bc081d888f8a9c85a5438a8bd7"
 NOTICES = f"share/bolt-harness-{VERSION}"
 LIMIT = 16 * 1024 * 1024
 
@@ -64,7 +64,7 @@ def read(path):
 
 
 def source(app):
-    record = json.loads((ROOT / "evidence/alpha13/downloads/gate-replay.json").read_bytes())
+    record = json.loads((ROOT / "evidence/alpha14/downloads/gate-replay.json").read_bytes())
     require(sha(app) == record["checked"]["apps"][APP + ".tar.gz"], "Not the released Mac archive")
     files = {}
     with tarfile.open(fileobj=io.BytesIO(app), mode="r:gz") as archive:
@@ -143,7 +143,7 @@ def cpio(entries, epoch):
 def info(entries):
     size = sum((len(body) + 1023) // 1024 for _, body in entries.values())
     return f'''<?xml version="1.0" encoding="utf-8"?>
-<pkg-info format-version="2" identifier="org.bolt.harness.cli" version="5.0.0.13"
+<pkg-info format-version="2" identifier="org.bolt.harness.cli" version="5.0.0.14"
           install-location="/usr/local" auth="root" relocatable="false"
           overwrite-permissions="false" postinstall-action="none">
   <payload installKBytes="{size}" numberOfFiles="{len(entries)}"/>
@@ -231,7 +231,7 @@ def verify(directory, package):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apps", type=Path, default=ROOT / "dist/alpha13/apps")
+    parser.add_argument("--apps", type=Path, default=ROOT / "dist/alpha14/apps")
     action = parser.add_mutually_exclusive_group(required=True)
     action.add_argument("--out", type=Path, help="New folder for the installer and its SHA-256")
     action.add_argument("--verify", type=Path, help="Compare against an offline rebuild")

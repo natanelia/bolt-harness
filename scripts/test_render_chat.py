@@ -191,7 +191,7 @@ class ChatCapture(unittest.TestCase):
     def test_unexpected_version_stops_before_pty(self):
         old = SimpleNamespace(stderr=b"", returncode=0, stdout=b"bh 5.0.0-alpha.10\n")
         with tempfile.TemporaryDirectory() as folder, patch.object(chat.subprocess, "run", return_value=old), \
-                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.13"):
+                patch.object(chat, "launch") as launch, self.assertRaisesRegex(ValueError, "alpha.14"):
             chat.exercise("bh", Path(folder), 52)
         launch.assert_not_called()
 

@@ -114,8 +114,8 @@ def installer_pin(version, package, archives):
     """Bind the separate installer receipt to the exact portable app."""
     name = f"Bolt-{version}-macos-universal.pkg"
     portable = f"Bolt-{version}-preview-app-macos-universal.tar.gz"
-    require(version == "5.0.0-alpha.13" and package.name == name, "Wrong installer release")
-    report = json.loads((ROOT / "evidence/alpha13/downloads/installer.json").read_bytes())
+    require(version == "5.0.0-alpha.14" and package.name == name, "Wrong installer release")
+    report = json.loads((ROOT / "evidence/alpha14/downloads/installer.json").read_bytes())
     require(report["file"] == name and report["version"] == version
             and archives.get(portable) == report["app_sha256"]
             and package.stat().st_size == report["bytes"], "Installer differs from the recorded app")

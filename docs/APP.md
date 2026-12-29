@@ -67,7 +67,7 @@ From the extracted app directory, run `./bh --bare doctor --live`. If the matchi
 1. Compare the archive with its checksum.
 
    ```sh
-   guest=Bolt-5.0.0-alpha.13-preview-linux-guest.tar.gz
+   guest=Bolt-5.0.0-alpha.14-preview-linux-guest.tar.gz
    (cd .. && grep -F "  $guest" SHA256SUMS && sha256sum "$guest")
    ```
 

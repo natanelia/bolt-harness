@@ -140,13 +140,13 @@ def prompt_pages(site, studies):
 
 
 def screens(site):
-    import check_release13
+    import check_release14
     # Check the packaged bytes as well as the original capture in check_website.py.
     script = charts.ROOT / "scripts/render_chat.py"
     for form, columns in (("desktop", 80), ("phone", 52)):
         folder = f"assets/terminal/{form}/"
         meta = json.loads(site[folder + "capture.json"])
-        require(meta["version"] == charts.DOWNLOAD_VERSION and meta["binary_sha256"] == check_release13.EXECUTABLE
+        require(meta["version"] == charts.DOWNLOAD_VERSION and meta["binary_sha256"] == check_release14.EXECUTABLE
                 and meta["columns"] == columns and meta["driver_sha256"] == sha256(script.read_bytes()).hexdigest()
                 and meta["inference"] is False and set(meta["images"]) == {"answer", "welcome", "patch", "draft"},
                 "Mismatched terminal capture")
@@ -154,12 +154,12 @@ def screens(site):
             require(sha256(site[folder + view + ".svg"]).hexdigest() == image["sha256"], "Changed terminal image")
     inputs = [script, script.with_name("render_access.py")]
     for size, width in (("desktop", 80), ("narrow", 52)):
-        root = check_release13.LAB / "access" / size
+        root = check_release14.LAB / "access" / size
         record = root / "capture.json"
         data = json.loads(read(record))
         inputs.append(record)
-        require(data["binary"] == check_release13.EXECUTABLE and data["columns"] == width
-                and data["version"] == check_release13.VERSION and not data["inference"]
+        require(data["binary"] == check_release14.EXECUTABLE and data["columns"] == width
+                and data["version"] == check_release14.VERSION and not data["inference"]
                 and data["commands"] == ["/permissions"] and set(data["screens"]) == {"permissions", "picker", "filled"}
                 and data["drivers"] == {p.name: sha256(read(p)).hexdigest()
                                         for p in (*inputs[:2], script.with_name("bench_typing10.py"))},
