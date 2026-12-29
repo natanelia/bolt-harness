@@ -175,8 +175,10 @@ pub(super) fn choose(
     }
     let mut visible = (0..labels.len()).collect::<Vec<_>>();
     let mut cursor = initial;
-    let mut filter = String::new();
-    let mut numeric = String::new();
+    // AWS profile names can begin with an account number. A valid row
+    // number is a shortcut. Keep the digits if the user continues typing.
+    let mut filter = Zeroizing::new(String::new());
+    let mut shortcut = false;
     interact(plain, clock, |p, key| {
         match key {
             Key::Paste(_) => return Err(cancelled()),
@@ -184,7 +186,10 @@ pub(super) fn choose(
                 return visible.get(cursor).copied().map(Some).ok_or_else(cancelled);
             }
             Key::Up | Key::Down => {
-                numeric.clear();
+                if shortcut {
+                    filter.clear();
+                    shortcut = false;
+                }
                 if !visible.is_empty() {
                     cursor = if matches!(key, Key::Up) {
                         (cursor + visible.len() - 1) % visible.len()
@@ -193,24 +198,9 @@ pub(super) fn choose(
                     };
                 }
             }
-            Key::Char(n @ b'0'..=b'9') if filter.is_empty() => {
-                if numeric.len() >= 4 {
-                    return Err(cancelled());
-                }
-                numeric.push(n as char);
-                let n = numeric.parse::<usize>().unwrap_or(0);
-                if n == 0 || n > labels.len() {
-                    return Err(cancelled());
-                }
-                cursor = n - 1;
-                if plain {
-                    return Ok(None);
-                }
-            }
             Key::Char(_) | Key::Back | Key::Clear => {
-                numeric.clear();
                 match key {
-                    Key::Char(c) if filter.len() < 100 => {
+                    Key::Char(c) if filter.len() < 128 => {
                         filter.push(c.to_ascii_lowercase() as char)
                     }
                     Key::Back => {
@@ -220,10 +210,24 @@ pub(super) fn choose(
                     _ => {}
                 }
                 visible.clear();
-                visible.extend(
-                    (0..labels.len()).filter(|&i| labels[i].to_ascii_lowercase().contains(&filter)),
-                );
-                cursor = 0;
+                let number = filter
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| !filter.starts_with(['0', '+']) && (1..=labels.len()).contains(n));
+                shortcut = number.is_some();
+                if let Some(row) = number {
+                    visible.extend(0..labels.len());
+                    cursor = row - 1;
+                    if plain {
+                        return Ok(None);
+                    }
+                } else {
+                    visible.extend((0..labels.len()).filter(|&i| {
+                        filter.is_empty()
+                            || labels[i].to_ascii_lowercase().contains(filter.as_str())
+                    }));
+                    cursor = 0;
+                }
             }
             Key::Draw => {}
         }
@@ -268,7 +272,10 @@ pub(super) fn choose(
             }
         }
         if visible.is_empty() {
-            lines.push("    No match · Ctrl+U clears".into());
+            lines.push(format!(
+                "    {}",
+                shorten("No match · Ctrl+U clears", width)
+            ));
         }
         let hint = if plain {
             "Number or Enter for selected · Ctrl+C cancels"
@@ -344,7 +351,10 @@ pub(super) fn field(
         p.paint(&[
             p.style(&format!("  {}", shorten(title, room)), "1"),
             format!("  › {}", shorten(value, room)),
-            p.style("  Enter to continue · Esc cancels", "2"),
+            p.style(
+                &format!("  {}", shorten("Enter to continue · Esc cancels", room)),
+                "2",
+            ),
         ])?;
         Ok(None)
     })

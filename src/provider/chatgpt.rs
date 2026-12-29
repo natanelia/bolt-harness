@@ -270,6 +270,11 @@ fn chat_profile(
 }
 
 fn chat_signed_out(name: &str) -> Problem {
+    if name == "default" {
+        return provider_error(
+            "Sign in to ChatGPT or Amazon Bedrock with /login. Use /edit to recall your request.",
+        );
+    }
     provider_error(&format!(
         "Sign in to ChatGPT for profile {name} with /login, then recall your request with /edit."
     ))

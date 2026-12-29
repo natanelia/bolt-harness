@@ -130,7 +130,7 @@ impl Session {
         let mut row = |name: &str, hint: &str, compact: &str| {
             let _ = writeln!(
                 text,
-                "  {accent}{name:<14}{end}{}",
+                "  {accent}{name:<16}{end}{}",
                 if narrow { compact } else { hint }
             );
         };

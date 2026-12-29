@@ -106,7 +106,8 @@ impl<'a> Menu<'a> {
         } else {
             None
         };
-        let preferred = env_value(&["AWS_PROFILE", "AWS_DEFAULT_PROFILE"]);
+        let preferred =
+            env_value(&["AWS_PROFILE", "AWS_DEFAULT_PROFILE"]).filter(|n| !n.is_empty());
         if remembered == Some(&Method::Pasted) {
             options.push(("Saved Bedrock API key".into(), Method::Pasted, true));
         }
@@ -172,8 +173,16 @@ impl<'a> Menu<'a> {
             warning
         } else if self.clock.limits.bare {
             "Shared AWS files are off in --bare."
+        } else if preferred.as_ref().is_some_and(|name| {
+            !options
+                .iter()
+                .any(|(_, method, _)| matches!(method, Method::Profile(n) if n == name))
+        }) {
+            "Your preferred AWS profile is unavailable. Choose a sign-in method."
         } else if options.len() == 1 {
             "No AWS profile found. You can use a Bedrock API key."
+        } else if !self.plain && options.len() > 2 {
+            "Choose how to sign in. Type a profile name to filter."
         } else {
             "Choose how to sign in."
         };

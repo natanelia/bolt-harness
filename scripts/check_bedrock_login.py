@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import re
 import subprocess
 import sys
 import tempfile
@@ -94,6 +95,9 @@ def check(binary,root):
     config(d)
     with terminal(binary,d,["chat"]) as chat:
         chat.read(PROMPT)
+        help_text=re.sub(rb"\x1b\[[0-9;]*m",b"",chat.send(b"/help",PROMPT,b"/login bedrock"))
+        assert b"/login bedrock  AWS profile or Bedrock API key" in help_text
+        chat.send(b"/permissions",PROMPT,b"Sign in to ChatGPT or Amazon Bedrock with /login")
         chat.send(b"/login",b"Esc cancel",b"Amazon Bedrock")
         chat.send(b"\x1b[B",b"Esc cancel",enter=False)
         chat.send(b"",b"Esc cancel",b"work")
@@ -106,7 +110,21 @@ def check(binary,root):
         chat.send(b"/login bedrock",b"Esc cancel",b"work")
         chat.send(b"\x1b",PROMPT,b"cancelled",enter=False)
         chat.send(b"/login status",PROMPT,b"work")
-    cases+=["ansi_provider","arrow_keys","type_to_filter","escape"]
+    cases+=["help_spacing","provider_hint","ansi_provider","arrow_keys","type_to_filter","escape"]
+    numbers=fresh(root,"numeric")
+    shared,creds=config(numbers)
+    with shared.open("a") as out:
+        out.write("[profile 123456789012-dev]\nregion = us-west-2\n")
+    with creds.open("ab") as out:
+        out.write(b"[123456789012-dev]\naws_bearer_token_bedrock="+KEY+b"\n")
+    with terminal(binary,numbers,["chat"],AWS_PROFILE="absent",NO_COLOR="1") as chat:
+        chat.read(PROMPT)
+        chat.send(b"/login bedrock",b"Esc cancel",b"preferred AWS profile is unavailable")
+        chat.send(b"123456789012-dev",b"Type to filter",b"us-west-2")
+        chat.send(b"",b"Esc cancel",b"AWS profile 123456789012-dev")
+        chat.send(b"2",PROMPT,b"Bedrock selected")
+        chat.send(b"/login status",PROMPT,b"123456789012-dev")
+    cases+=["missing_preferred_profile","numeric_profile_filter"]
     with terminal(binary,d,["chat","--provider","bedrock","--aws-profile","absent","--print"]) as chat:
         chat.read(must=b"AWS profile unavailable")
         chat.send(b"/login status",must=b"signed out")
@@ -386,14 +404,28 @@ def requests(binary,root):
     return ["two_signed_chats","permission_reuse","stale_profile_before_dispatch","private_history"]
 
 
+def identity(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 if __name__=="__main__":
+    if not __debug__:
+        raise SystemExit("Run this check with Python assertions enabled.")
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary",type=Path)
     parser.add_argument("--fixture",type=Path,help="Rust bh unit-test executable for local Converse replies")
     args=parser.parse_args()
+    binary = args.binary.resolve(strict=True)
+    fixture = args.fixture.resolve(strict=True) if args.fixture else None
+    before = dict(binary=identity(binary), script=identity(Path(__file__)),
+                  fixture=identity(fixture) if fixture else None)
     with tempfile.TemporaryDirectory(prefix="bolt-aws-login-") as tmp:
         root=Path(tmp).resolve()
-        cases=check(args.binary.resolve(strict=True),root)
-        if args.fixture:
-            cases+=requests(args.fixture.resolve(strict=True),root)
-        print(json.dumps(dict(scenarios=cases,local_chats=2 if args.fixture else 0,aws_calls=0)))
+        cases=check(binary,root)
+        if fixture:
+            cases+=requests(fixture,root)
+        assert before["binary"] == identity(binary) and before["script"] == identity(Path(__file__))
+        assert not fixture or before["fixture"] == identity(fixture)
+        print(json.dumps(dict(schema="bolt.bedrock-login/1", **before, scenarios=cases,
+                              local_chats=2 if fixture else 0, aws_calls=0), indent=2))
