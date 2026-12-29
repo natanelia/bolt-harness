@@ -169,7 +169,7 @@ struct Setup {
     follow: Option<String>,
     #[command(flatten)]
     scope: Selection,
-    /// ChatGPT connects directly. Bedrock uses AWS_BEARER_TOKEN_BEDROCK. Session reads actions on stdin. Codex selects the optional CLI adapter.
+    /// ChatGPT connects directly. Bedrock supports AWS profiles and API keys. Session reads actions on stdin. Codex selects the optional CLI adapter.
     #[arg(long, value_enum, default_value = "chatgpt")]
     provider: Route,
     /// Local ChatGPT profile. The default name is default.
@@ -190,7 +190,12 @@ struct Setup {
     /// External profile for an already running authenticated local model peer.
     #[arg(long, value_name = "FILE")]
     local_profile: Option<PathBuf>,
-    /// AWS commercial region. Required only for --provider bedrock.
+    /// Use this AWS profile for Bedrock. Reads the shared AWS files outside the project.
+    #[arg(long, value_name = "NAME")]
+    aws_profile: Option<String>,
+    #[arg(skip)]
+    aws: provider::bedrock::Auth,
+    /// AWS commercial region. Defaults to the selected AWS profile's region.
     #[arg(long)]
     region: Option<String>,
     /// Bedrock requires an explicit model ID. For ChatGPT, use bh models for choices. Default gpt-6.2-sol.
@@ -276,6 +281,8 @@ impl Setup {
             codex: None,
             account: None,
             region: None,
+            aws_profile: None,
+            aws: Default::default(),
             allow_metered: false,
             bedrock_budget: None,
             bedrock_cache: false,
@@ -313,6 +320,10 @@ impl Setup {
             account: self.account,
             model: self.model,
             region: self.region,
+            aws: self
+                .aws_profile
+                .map(provider::bedrock::Auth::Profile)
+                .unwrap_or(self.aws),
             expected_revision: None,
             patch: None,
             candidate: None,
@@ -532,6 +543,7 @@ impl Selection {
             account: None,
             model: None,
             region: None,
+            aws: Default::default(),
             expected_revision: None,
             patch: None,
             candidate: None,

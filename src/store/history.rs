@@ -126,6 +126,7 @@ impl Store {
         child: &Receipt,
         fork: bool,
         at: Option<&str>,
+        aws: &crate::provider::bedrock::Auth,
     ) -> Result<(Parent, String)> {
         let mut history = self.history(id, at)?;
         let parent = &history.receipt;
@@ -169,7 +170,7 @@ impl Store {
             ));
         }
         if parent.bedrock.is_some() {
-            crate::provider::bedrock::CredentialPin::continuation(parent, child)?;
+            aws.continuation(parent, child)?;
         }
         if parent.explain_change && !child.explain_change && !fork {
             return Err(Problem::blocked(

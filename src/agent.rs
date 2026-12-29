@@ -51,6 +51,7 @@ pub struct Request {
     pub account: Option<String>,
     pub model: Option<String>,
     pub region: Option<String>,
+    pub aws: bedrock::Auth,
     pub expected_revision: Option<String>,
 }
 enum Observation {
@@ -117,7 +118,12 @@ fn plan(req: &Request, r: &Receipt) -> Value {
         }
         Some(Route::Bedrock) => {
             let p = r.bedrock.as_ref().expect("validated Bedrock plan");
-            label = format!("AWS Bedrock · {} · {} · environment key", p.region, p.model);
+            label = format!(
+                "AWS Bedrock · {} · {} · {}",
+                p.region,
+                p.model,
+                req.aws.label()
+            );
             (
                 label.as_str(),
                 "goal, approved paths, requested excerpts and check summaries to AWS Bedrock Converse. Inference profiles may route across regions",
@@ -340,11 +346,20 @@ pub(crate) fn run_planned(
         if req.account.is_some() {
             return Err(Problem::blocked("--account is only for ChatGPT."));
         }
+        let aws_region = req.aws.select(&req.base, clock)?;
+        if req.region.is_none() {
+            req.region = aws_region;
+        }
         Some(bedrock::Plan::new(
             req.region.as_deref().unwrap_or_default(),
             req.model.as_deref().unwrap_or_default(),
         )?)
     } else {
+        if req.aws.explicit() {
+            return Err(Problem::blocked(
+                "--aws-profile requires --provider bedrock.",
+            ));
+        }
         if req.region.is_some() {
             return Err(Problem::blocked("--region requires --provider bedrock."));
         }
@@ -571,7 +586,7 @@ pub(crate) fn run_planned(
         clock
             .limits
             .permit(Some(&scope.root), &[crate::policy::Right::Bedrock])?;
-        let pin = bedrock::CredentialPin::select(&task);
+        let pin = req.aws.pin(&task);
         trace.finish(clock, &task, mark, Metrics::default(), None);
         pin
     } else {
@@ -798,6 +813,7 @@ pub(crate) fn run_planned(
             &r,
             req.fork.is_some(),
             req.at.as_deref(),
+            &req.aws,
         )?;
         r.parent = Some(parent);
         r.validate_regrade()?;
@@ -1990,6 +2006,7 @@ impl Agent<'_> {
                 self.r.bedrock.as_ref().unwrap().clone(),
                 &self.r.task,
                 self.r.bedrock_pin.as_deref(),
+                &req.aws,
             )?)),
             Route::Local => Driver::Local(
                 local.ok_or_else(|| Problem::blocked("Missing local model profile."))?,

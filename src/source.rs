@@ -732,6 +732,37 @@ fn external_directory(dir: &Path) -> Result<(PathBuf, Dir)> {
     }
 }
 
+/// Read a private credential file into a bounded, zeroizing buffer. Keep
+/// private input separate from the reader used for source or model text.
+pub(crate) fn private_credentials(
+    path: &Path,
+    project: &Path,
+    limit: usize,
+) -> Result<zeroize::Zeroizing<Vec<u8>>> {
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| Problem::blocked("Invalid AWS file name."))?;
+    let (location, dir) = external_directory(path.parent().expect("named AWS file"))?;
+    excludes(Some(project), &location, &dir)?;
+    let (mut file, meta) = checked_leaf(&dir, name, limit)?;
+    #[cfg(unix)]
+    {
+        use cap_std::fs::MetadataExt as _;
+        // SAFETY: geteuid reads the calling process's effective user ID.
+        if meta.uid() != unsafe { libc::geteuid() } || meta.mode() & 0o022 != 0 {
+            return Err(Problem::blocked(
+                "The AWS file has an unexpected owner or writable permissions.",
+            ));
+        }
+    }
+    read_handle(&dir, name, limit, &mut file, &meta, |file, len| {
+        let mut bytes = zeroize::Zeroizing::new(vec![0; len]);
+        file.read_exact(&mut bytes)?;
+        Ok(bytes)
+    })
+}
+
 /// Operator-supplied controls must stay outside the untrusted project.
 pub fn trusted_text(path: &Path, project: &Path, limit: usize) -> Result<String> {
     let abs = std::path::absolute(path).map_err(|e| Problem::io("Invalid trusted input", e))?;

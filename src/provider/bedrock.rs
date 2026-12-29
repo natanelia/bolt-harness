@@ -1,16 +1,20 @@
-//! Opt-in Bedrock Converse. No SDK discovery, shared credentials, endpoint
-//! overrides, redirects or fallback to another account.
+//! Opt-in Bedrock Converse. No endpoint overrides, redirects or fallback
+//! to another account. Resolve AWS inputs only for the selected provider.
+mod auth;
+pub(crate) mod profiles;
+mod sigv4;
 use super::{https, provider_error};
 use crate::{
     problem::{Problem, Result, digest},
     runtime::{Clock, Metrics},
     store::Usage,
 };
+pub(crate) use auth::Auth;
+use auth::{Connection, Credentials};
 use ring::hmac;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{io::Read, sync::Arc};
-use zeroize::Zeroizing;
 
 pub const BILLING: &str =
     "AWS metered inference · request and token limits only · no dollar cap or invoice data";
@@ -31,6 +35,26 @@ pub struct Plan {
 fn disabled(value: &bool) -> bool {
     !*value
 }
+pub(crate) fn supported_region(region: &str) -> bool {
+    matches!(
+        region,
+        "us-east-1"
+            | "us-east-2"
+            | "us-west-2"
+            | "eu-west-1"
+            | "eu-west-2"
+            | "eu-west-3"
+            | "eu-central-1"
+            | "eu-north-1"
+            | "ca-central-1"
+            | "ap-south-1"
+            | "ap-northeast-1"
+            | "ap-northeast-2"
+            | "ap-southeast-1"
+            | "ap-southeast-2"
+            | "sa-east-1"
+    )
+}
 impl Plan {
     pub fn new(region: &str, model: &str) -> Result<Self> {
         let plan = Self {
@@ -44,24 +68,7 @@ impl Plan {
     }
     pub fn validate(&self) -> Result<()> {
         // Pin the commercial partition and a single model path segment.
-        if !matches!(
-            self.region.as_str(),
-            "us-east-1"
-                | "us-east-2"
-                | "us-west-2"
-                | "eu-west-1"
-                | "eu-west-2"
-                | "eu-west-3"
-                | "eu-central-1"
-                | "eu-north-1"
-                | "ca-central-1"
-                | "ap-south-1"
-                | "ap-northeast-1"
-                | "ap-northeast-2"
-                | "ap-southeast-1"
-                | "ap-southeast-2"
-                | "sa-east-1"
-        ) {
+        if !supported_region(&self.region) {
             return Err(Problem::blocked(
                 "Bedrock requires a supported --region, for example us-east-1.",
             ));
@@ -92,12 +99,14 @@ impl Plan {
         }
         crate::source::safe_text(&self.model)
     }
+    fn host(&self) -> String {
+        format!("bedrock-runtime.{}.amazonaws.com", self.region)
+    }
+    fn path(&self) -> String {
+        format!("/model/{}/converse", self.model.replace(':', "%3A"))
+    }
     fn url(&self) -> String {
-        format!(
-            "https://bedrock-runtime.{}.amazonaws.com/model/{}/converse",
-            self.region,
-            self.model.replace(':', "%3A")
-        )
+        format!("https://{}{}", self.host(), self.path())
     }
 }
 // A private, per-task comparison. AWS account labels and rate sheets are
@@ -109,15 +118,6 @@ impl std::fmt::Debug for CredentialPin {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("CredentialPin(<private>)")
     }
-}
-fn token() -> Result<Zeroizing<String>> {
-    let token = Zeroizing::new(std::env::var(TOKEN).unwrap_or_default());
-    if token.is_empty() || token.len() > 16384 || !token.bytes().all(|b| b.is_ascii_graphic()) {
-        return Err(provider_error(
-            "Bedrock requires a session-provided AWS_BEARER_TOKEN_BEDROCK. No other credential was tried.",
-        ));
-    }
-    Ok(token)
 }
 fn changed_key() -> Problem {
     Problem::blocked(
@@ -137,35 +137,18 @@ impl CredentialPin {
         let key = hmac::Key::new(hmac::HMAC_SHA256, token.as_bytes());
         hmac::verify(&key, Self::input(task).as_bytes(), &self.0).map_err(|_| changed_key())
     }
-    // An absent key on a fresh task remains a provider error at first use.
-    // Never let a key that appeared after selection authorize a request.
-    pub fn select(task: &str) -> Option<Box<Self>> {
-        token().ok().map(|value| Box::new(Self::new(task, &value)))
-    }
-    pub fn continuation(
-        parent: &crate::store::Receipt,
-        child: &crate::store::Receipt,
-    ) -> Result<()> {
-        let value = token().map_err(|_| changed_key())?;
-        for r in [parent, child] {
-            r.bedrock_pin
-                .as_ref()
-                .ok_or_else(changed_key)?
-                .confirm(&r.task, &value)?;
-        }
-        Ok(())
-    }
 }
 
 pub struct Client {
     codec: super::projection::Codec,
     plan: Plan,
-    token: Arc<Zeroizing<String>>,
+    auth: Arc<Connection>,
     agent: ureq::Agent,
 }
 pub struct Ready {
     agent: ureq::Agent,
-    token: Arc<Zeroizing<String>>,
+    auth: Arc<Connection>,
+    headers: Option<sigv4::Headers>,
     url: String,
     pub body: String,
     pub digest: String,
@@ -193,14 +176,13 @@ fn template(tools: crate::provider::ToolSet, checkpoint: bool) -> Value {
 }
 impl Client {
     #[inline(never)]
-    pub fn open(plan: Plan, task: &str, pin: Option<&CredentialPin>) -> Result<Self> {
+    pub fn open(plan: Plan, task: &str, pin: Option<&CredentialPin>, auth: &Auth) -> Result<Self> {
         plan.validate()?;
-        let token = token()?;
-        pin.ok_or_else(changed_key)?.confirm(task, &token)?;
+        let auth = auth.open(task, pin)?;
         Ok(Self {
             codec: Default::default(),
             plan,
-            token: Arc::new(token),
+            auth,
             agent: https::agent(!cfg!(test)),
         })
     }
@@ -234,7 +216,7 @@ impl Client {
             .ok_or_else(|| Problem::exhausted("Bedrock request exceeds its byte budget."))?;
         drop(context);
         crate::source::safe_text(&body)?;
-        if body.contains(self.token.as_str()) {
+        if self.auth.credentials.exposed(body.as_bytes()) {
             return Err(Problem::blocked(
                 "Withheld a credential in the Bedrock request.",
             ));
@@ -242,7 +224,13 @@ impl Client {
         let digest = digest("bolt.bedrock.request/1", &[url.as_bytes(), body.as_bytes()]);
         Ok(Ready {
             agent: self.agent.clone(),
-            token: self.token.clone(),
+            auth: self.auth.clone(),
+            headers: match &self.auth.credentials {
+                Credentials::Bearer(_) => None,
+                Credentials::Iam(keys) => {
+                    Some(keys.sign(&self.plan, &body, std::time::SystemTime::now())?)
+                }
+            },
             url,
             body,
             digest,
@@ -260,13 +248,27 @@ impl Ready {
         metrics.bytes_in = self.body.len() as u64;
         let start = clock.elapsed();
         let (status, headers, first, bytes) = https::wait(clock, 150, move |c| {
-            let reply = self
+            let request = self
                 .agent
                 .post(&self.url)
-                .header("Authorization", format!("Bearer {}", self.token.as_str()))
-                .header("Content-Type", "application/json")
-                .send(self.body.as_str())
-                .map_err(|_| lost())?;
+                .header("Content-Type", "application/json");
+            let request = match (&self.auth.credentials, &self.headers) {
+                (Credentials::Bearer(token), None) => {
+                    request.header("Authorization", format!("Bearer {}", token.as_str()))
+                }
+                (Credentials::Iam(keys), Some(headers)) => {
+                    let request = request
+                        .header("Authorization", headers.authorization.as_str())
+                        .header("x-amz-date", &headers.date)
+                        .header("x-amz-content-sha256", &headers.content_hash);
+                    match keys.session.as_ref() {
+                        Some(token) => request.header("x-amz-security-token", token.as_str()),
+                        None => request,
+                    }
+                }
+                _ => return Err(lost()),
+            };
+            let reply = request.send(self.body.as_str()).map_err(|_| lost())?;
             let headers = c.elapsed().saturating_sub(start);
             let mut first = None;
             let status = reply.status().as_u16();
@@ -301,9 +303,7 @@ impl Ready {
             .take(super::RESPONSE_BYTES as u64 + 1)
             .read_to_end(&mut bytes)
             .map_err(|_| lost())?;
-            if bytes.len() > super::RESPONSE_BYTES
-                || memchr::memmem::find(&bytes, self.token.as_bytes()).is_some()
-            {
+            if bytes.len() > super::RESPONSE_BYTES || self.auth.credentials.exposed(&bytes) {
                 return Err(lost());
             }
             Ok((status, headers, first, bytes))
@@ -316,7 +316,7 @@ impl Ready {
         match status {
             200 => decode(&bytes, usage, metrics),
             401 | 403 => Err(provider_error(
-                "Bedrock denied access. Check the key and model permissions.",
+                "Bedrock denied access. Check your AWS sign-in, region and model permissions. Use /login bedrock to reconnect.",
             )),
             429 => Err(provider_error(
                 "Bedrock quota or throttle limit reached. No retry.",
@@ -391,6 +391,9 @@ mod tests {
     };
     pub(super) static PORT: OnceLock<u16> = OnceLock::new();
     const FAKE: &str = "fixture-not-a-live-key";
+    const STATIC_ID: &str = "ASIAEXAMPLEFORTESTS1";
+    const STATIC_SECRET: &str = "only-a-synthetic-credential";
+    const TEMPORARY: &str = "only-a-synthetic-session";
     const MODEL: &str = "amazon.example-v1:0";
 
     #[test]
@@ -563,6 +566,12 @@ mod tests {
                 "1",
             ])
             .unwrap();
+            if std::env::var_os("BOLT_TEST_PROFILE").is_some()
+                && let crate::Command::Fix(t) = &mut cli.command
+            {
+                t.setup.aws_profile = Some("dev".into());
+                t.setup.region = None;
+            }
             if std::env::var_os("BOLT_TEST_BUDGET").is_some()
                 && let crate::Command::Fix(t) = &mut cli.command
             {
@@ -589,16 +598,17 @@ mod tests {
             );
             return;
         }
-        for (status, code, budget, cache, checkpoint) in [
-            (200, 0, false, false, false),
-            (403, 4, false, false, false),
-            (503, 6, false, false, false),
-            (200, 0, true, false, false),
-            (503, 6, true, false, false),
-            (403, 6, true, false, false),
-            (200, 0, true, true, false),
-            (200, 0, true, true, true),
-            (503, 6, true, true, true),
+        for (status, code, budget, cache, checkpoint, signed) in [
+            (200, 0, false, false, false, false),
+            (403, 4, false, false, false, false),
+            (503, 6, false, false, false, false),
+            (200, 0, true, false, false, false),
+            (503, 6, true, false, false, false),
+            (403, 6, true, false, false, false),
+            (200, 0, true, true, false, false),
+            (200, 0, true, true, true, false),
+            (503, 6, true, true, true, false),
+            (200, 0, true, true, true, true),
         ] {
             let temp = tempfile::tempdir().unwrap();
             let root = temp.path().join("project");
@@ -637,7 +647,17 @@ mod tests {
                 }
                 let headers = headers.to_ascii_lowercase();
                 assert!(headers.starts_with("post /model/amazon.example-v1%3a0/converse "));
-                assert!(headers.contains(&format!("authorization: bearer {FAKE}\r\n")));
+                if signed {
+                    assert!(headers.contains(&format!(
+                        "authorization: aws4-hmac-sha256 credential={}/",
+                        STATIC_ID.to_ascii_lowercase()
+                    )));
+                    assert!(headers.contains("/us-east-1/bedrock/aws4_request"));
+                    assert!(headers.contains(&format!("x-amz-security-token: {TEMPORARY}\r\n")));
+                    assert!(!headers.contains(STATIC_SECRET) && !headers.contains(FAKE));
+                } else {
+                    assert!(headers.contains(&format!("authorization: bearer {FAKE}\r\n")));
+                }
                 let n: usize = headers
                     .lines()
                     .find_map(|s| s.strip_prefix("content-length: "))
@@ -647,6 +667,13 @@ mod tests {
                 assert!(n < 96 * 1024);
                 let mut data = vec![0; n];
                 input.read_exact(&mut data).unwrap();
+                if signed {
+                    use sha2::{Digest, Sha256};
+                    assert!(headers.contains(&format!(
+                        "x-amz-content-sha256: {}\r\n",
+                        hex::encode(Sha256::digest(&data))
+                    )));
+                }
                 let body: Value = serde_json::from_slice(&data).unwrap();
                 assert_eq!(
                     body["toolConfig"]["toolChoice"]["tool"]["name"],
@@ -677,6 +704,20 @@ mod tests {
                 .env_remove("BOLT_TEST_BUDGET")
                 .env_remove("BOLT_TEST_FORK")
                 .env_remove("BOLT_TEST_CHECKPOINT");
+            let config = temp.path().join("config");
+            let credentials = temp.path().join("credentials");
+            let write_session = |value: &str| {
+                std::fs::write(&credentials,format!("[dev]\naws_access_key_id={STATIC_ID}\naws_secret_access_key={STATIC_SECRET}\naws_session_token={value}\n")).unwrap()
+            };
+            child
+                .env_remove("BOLT_TEST_PROFILE")
+                .env("AWS_CONFIG_FILE", &config)
+                .env("AWS_SHARED_CREDENTIALS_FILE", &credentials);
+            if signed {
+                std::fs::write(&config, "[profile dev]\nregion=us-east-1\n").unwrap();
+                write_session(TEMPORARY);
+                child.env("BOLT_TEST_PROFILE", "dev");
+            }
             if checkpoint {
                 child.env("BOLT_TEST_CHECKPOINT", "1");
             }
@@ -795,6 +836,26 @@ mod tests {
             assert_eq!(receipt.pending.is_some(), code == 6);
             assert!(!serde_json::to_string(&receipt).unwrap().contains(FAKE));
             let pin = receipt.bedrock_pin.as_ref().unwrap();
+            if signed {
+                for secret in [STATIC_ID, STATIC_SECRET, TEMPORARY] {
+                    assert!(!serde_json::to_string(&receipt).unwrap().contains(secret));
+                    assert!(!log.contains(secret));
+                }
+                for (session, expected) in [(TEMPORARY, 3), ("rotated-session", 2)] {
+                    write_session(session);
+                    let result = child
+                        .env("BOLT_TEST_FORK", &task)
+                        .env("BOLT_TEST_EXIT", expected.to_string())
+                        .output()
+                        .unwrap();
+                    assert!(
+                        result.status.success(),
+                        "{}",
+                        String::from_utf8_lossy(&result.stderr)
+                    );
+                }
+                continue;
+            }
             pin.confirm(&task, FAKE).unwrap();
             assert!(receipt.public().get("bedrock_pin").is_none());
             assert!(!log.contains(&serde_json::to_string(&pin).unwrap()));
