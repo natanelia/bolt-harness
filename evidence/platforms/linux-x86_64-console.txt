@@ -1,0 +1,12 @@
+Linux x86-64   controlled child process
+Release SHA-256   248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c
+Probe SHA-256   e5d0712545f448003c699db0f1d81a7db4055649a97bc22cb69d56f2fe611b63
+
+normal   exit 0   80438 answer bytes   125 ms after plan   0 stderr bytes
+stall   exit 5   65536 answer bytes   1356 ms after plan   0 stderr bytes
+PIPES-PASS
+Cancellation probe started
+Read plan received
+Interrupt sent to test process
+interrupt   exit 130   131 answer bytes   125 ms after plan   0 stderr bytes
+CONSOLE-PASS

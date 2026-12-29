@@ -1,0 +1,70 @@
+{
+  "event": "terminal",
+  "exit": 0,
+  "result": {
+    "after_removing_b": [
+      "AC"
+    ],
+    "base": {
+      "bytes": 96,
+      "content": "5a2655325b80c09677469ba0819dfd625e746bf5fed0a22442566b4c379fa37d",
+      "mode": 384,
+      "path": "graph.py",
+      "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"
+    },
+    "candidate": {
+      "bytes": 113,
+      "content": "846a046c2dbb15bc07414baf045929f5470e26f4af530a6251eb294cba4e6eae",
+      "mode": 384,
+      "path": "graph.py",
+      "revision": "61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411"
+    },
+    "checks_run": 0,
+    "contract": "stale-link/1",
+    "disagreements": 0,
+    "example": null,
+    "host_changes": [],
+    "if_nothing_removed": [
+      "AB",
+      "AC",
+      "BA"
+    ],
+    "language": "python",
+    "line_endings": "LF",
+    "metered_microusd": 0,
+    "model_calls": 0,
+    "patch": "--- a/graph.py\n+++ b/graph.py\n@@ -1,2 +1,2 @@\n def remove_links(links, gone):\n-    return [(src, dst) for src, dst in links if src not in gone]\n+    return [(src, dst) for src, dst in links if not (src in gone or dst in gone)]\n",
+    "rows": [
+      {
+        "edge": "AC",
+        "expected": "keep",
+        "predicted": "keep",
+        "removed": "neither"
+      },
+      {
+        "edge": "AB",
+        "expected": "remove",
+        "predicted": "remove",
+        "removed": "destination"
+      },
+      {
+        "edge": "BA",
+        "expected": "remove",
+        "predicted": "remove",
+        "removed": "origin"
+      },
+      {
+        "edge": "BB",
+        "expected": "remove",
+        "predicted": "remove",
+        "removed": "both"
+      }
+    ],
+    "schema": "bolt.preview/1",
+    "scope": "Static endpoint membership only. Runtime behavior and preservation of previous inputs remain unchecked.",
+    "verification": "not_run"
+  },
+  "schema": "bolt.event/1",
+  "seq": 2,
+  "status": "answered"
+}

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+mkdir -p /tmp/root
+cd /tmp/root
+mkdir -p tmp bin dev proc
+cp /vm/busybox bin/busybox
+cp /vm/init init
+ln -s busybox bin/sh
+# Read a tar produced by scripts/compat.py containing the reviewed binary
+# and a bounded, synthetic bundle. No host directory is mounted in the VM.
+tar -xf -
+chmod 0555 init bin/bh
+find . | cpio --quiet -o -H newc > /tmp/full.cpio
+exec timeout 180 qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a72 -smp 1 -m 256 -nodefaults -serial stdio -nic none -monitor none -display none -no-reboot -kernel /vm/linux -initrd /tmp/full.cpio -append "console=ttyAMA0 quiet loglevel=0 rdinit=/init panic=-1 random.trust_cpu=on"

@@ -1,37 +1,22 @@
 #!/usr/bin/env python3
-"""Protocol consumer tests. In-memory event fixtures never leave this process."""
+"""Protocol consumer tests. Mutate recorded event streams in memory, without dispatching work."""
 import copy
 import json
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import ci_check as ci
+import report
 
 
 def fixture(key="python-external"):
-    terminal = json.loads((Path(__file__).resolve().parents[1]/"evidence/acceptance"/(key+".json")).read_bytes())
-    r = terminal["receipt"]
-    result = []
-
-    def emit(kind, **kwargs):
-        result.append(dict(schema="bolt.event/1", seq=len(result)+1, task=r["task"], event=kind, **kwargs))
-
-    emit("plan", base=r["base"], limits=r["limits"], profile=r["environment"]["profile"], route="external",
-         host_publication=False, guest=r["environment"]["runner"], scope="stale-link/1", checks=44,
-         exposure="selected file to offline Linux guest only", account="local, no credentials",
-         aggregate_memory_enforced=False)
-    for s in r["trace"]["spans"]:
-        name = s["operation"]
-        if name != "setup":
-            emit("start", operation=name, revision=s["revision"])
-        if name in ("baseline", "candidate"):
-            emit("guest_created", phase=name, effect=("1" if name == "baseline" else "2")*32)
-        emit("span", span=s)
-        if name in ("baseline", "candidate"):
-            obs = r["before"] if name == "baseline" else r["after"]
-            emit("observation", phase=name, revision=s["revision"], witness=obs["witness"], inventory=44)
-    result.append(terminal)
-    return json.loads(json.dumps(result))
+    base = Path(__file__).resolve().parents[1]/"evidence/acceptance"
+    events = ci.decode((base/(key+".events.jsonl")).read_bytes())
+    if not ci.same(json.loads((base/(key+".json")).read_bytes()), events[-1]):
+        raise ValueError("Event stream and terminal record disagree")
+    return events
 
 
 def encode(events):
@@ -46,8 +31,8 @@ class Protocol(unittest.TestCase):
 
     def grade(self, raw, **kwargs):
         config = dict(exit_code=0, lang="python", budget=120, memory=1024,
-                      started_ms=self.r["started_ms"]-10, finished_ms=self.r["started_ms"]+50000,
-                      wall_us=50_000_000)
+                      started_ms=self.r["started_ms"]-10, finished_ms=self.r["started_ms"]+119_999,
+                      wall_us=119_999_999)
         return ci.assess(raw, **{**config, **kwargs})[0]
 
     def test_independent_reference(self):
@@ -58,7 +43,28 @@ class Protocol(unittest.TestCase):
         ts = fixture("typescript-external")
         start = ts[-1]["receipt"]["started_ms"]
         self.assertEqual(self.grade(encode(ts), lang="typescript", started_ms=start-1,
-                                    finished_ms=start+51_000), "verified")
+                                    finished_ms=start+119_999), "verified")
+
+    def test_frozen_contract_matches_sources_and_rejects_drift(self):
+        self.assertEqual(report.frozen_contract(ci.IMAGE), ci.CONTRACT)
+        self.assertNotEqual(report.frozen_contract("sha256:"+"0"*64), ci.CONTRACT)
+        self.assertEqual(self.r["contract"]["digest"], ci.CONTRACT)
+        cases = list(ci.cases())
+        cases[0] = (cases[0][0].replace("AC", "AB"), cases[0][1])
+        with patch.object(ci, "cases", return_value=cases):
+            self.assertNotEqual(report.frozen_contract(ci.IMAGE), ci.CONTRACT)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in report.FROZEN_FILES:
+                (root/name).parent.mkdir(parents=True, exist_ok=True)
+                (root/name).write_bytes((report.ROOT/name).read_bytes())
+            self.assertEqual(report.frozen_contract(ci.IMAGE, root), ci.CONTRACT)
+            for name in report.FROZEN_FILES:
+                original = (root/name).read_bytes()
+                with self.subTest(changed=name):
+                    (root/name).write_bytes(original+b" ")
+                    self.assertNotEqual(report.frozen_contract(ci.IMAGE, root), ci.CONTRACT)
+                    (root/name).write_bytes(original)
 
     def test_every_event_required(self):
         self.assertEqual(len(self.events), 21)
@@ -96,6 +102,7 @@ class Protocol(unittest.TestCase):
             ("base/path", "extra.py"), ("base/bytes", 99999999), ("candidate/content", "1"*64),
             ("candidate/revision", self.r["base"]["revision"]), ("before/reproduced", False),
             ("before/witness/output", [["A", "C"]]), ("before/first_failure/expected", []),
+            ("before/first_failure/links", []), ("before/first_failure/removed", []),
             ("after/phase", "baseline"), ("after/passed", 1), ("after/digest", "0"*64),
             ("after/failed", 4), ("after/skips", 1), ("after/witness/output", []),
             ("after/boundary/output", []), ("after/previous_unchanged", False),

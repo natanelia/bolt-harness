@@ -1,0 +1,67 @@
+Development only   before the shutdown change
+Source revision   fc7d844d05dda8863e22741f1f3bf962d62dbcca
+Compatibility environment   sha256:c8490a375ebc6856b7bcc9997d662b5646c47b405d40ddb820b2438a68380b01
+Release SHA-256   ab741ad1060ff21b4bf0949f6a1c9e54fa5c1ca8e95f485be9107f4a6f76bcbe
+Probe SHA-256   e1af05bd198f9082a4df5ecbc9eb6e510dcfd7e671d126fb63d68a9de41759f2
+Unit SHA-256   10a5510cbec38cd2db75e4225326105b17d3078d5095d67b11e976178acce9db
+
+Linux 6.12.123-0-virt aarch64
+ARM64 Wine preloader installed
+wine-10.0 (Debian 10.0~repack-6)
+trial 0 version 0 stdout 17 stderr 580
+trial 0 unit 0 stdout 1523 stderr 0
+test verification_tests::positive_verdict_requires_every_input_and_current_evidence ... ok
+
+test result: ok. 18 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 54.44s
+
+trial 1 plain 0 stdout 7 stderr 0
+trial 1 signal 0 stdout 7 stderr 0
+trial 1 worker 139 stdout 7 stderr 19
+Segmentation fault
+trial 1 joined 0 stdout 7 stderr 0
+trial 1 signal-worker 0 stdout 7 stderr 0
+trial 1 signal-joined 0 stdout 7 stderr 0
+trial 1 standalone 0 stdout 17 stderr 0
+trial 1 doctor 0 stdout 505 stderr 0
+trial 2 plain 0 stdout 7 stderr 0
+trial 2 signal 139 stdout 7 stderr 19
+Segmentation fault
+trial 2 worker 0 stdout 7 stderr 0
+trial 2 joined 0 stdout 7 stderr 0
+trial 2 signal-worker 139 stdout 7 stderr 19
+Segmentation fault
+trial 2 signal-joined 0 stdout 7 stderr 0
+trial 2 standalone 0 stdout 17 stderr 0
+trial 2 doctor 139 stdout 505 stderr 19
+Segmentation fault
+trial 3 plain 0 stdout 7 stderr 0
+trial 3 signal 0 stdout 7 stderr 0
+trial 3 worker 139 stdout 7 stderr 19
+Segmentation fault
+trial 3 joined 0 stdout 7 stderr 0
+trial 3 signal-worker 139 stdout 7 stderr 19
+Segmentation fault
+trial 3 signal-joined 0 stdout 7 stderr 0
+trial 3 standalone 0 stdout 17 stderr 0
+trial 3 doctor 0 stdout 505 stderr 0
+trial 4 plain 0 stdout 7 stderr 0
+trial 4 signal 0 stdout 7 stderr 0
+trial 4 worker 0 stdout 7 stderr 0
+trial 4 joined 0 stdout 7 stderr 0
+trial 4 signal-worker 139 stdout 7 stderr 19
+Segmentation fault
+trial 4 signal-joined 0 stdout 7 stderr 0
+trial 4 standalone 0 stdout 17 stderr 0
+trial 4 doctor 0 stdout 505 stderr 0
+trial 5 plain 0 stdout 7 stderr 0
+trial 5 signal 139 stdout 7 stderr 19
+Segmentation fault
+trial 5 worker 0 stdout 7 stderr 0
+trial 5 joined 0 stdout 7 stderr 0
+trial 5 signal-worker 139 stdout 7 stderr 19
+Segmentation fault
+trial 5 signal-joined 0 stdout 7 stderr 0
+trial 5 standalone 0 stdout 17 stderr 0
+trial 5 doctor 139 stdout 505 stderr 19
+Segmentation fault
+DONE

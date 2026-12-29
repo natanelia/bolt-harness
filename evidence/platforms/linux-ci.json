@@ -1,0 +1,1 @@
+{"schema":"bolt.ci/1","status":"verified","exit":0,"contract":"stale-link/1","task":"0df2dacd94364434bf1ce701ba14bb83","base":"ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68","candidate":"61afe7838c503056869fb7a22f436a63e2c505e1890298c73bcd65ec11902411","passed":44,"skipped":0,"wall_us":44845716,"metered_calls":0,"human_review":"pending"}

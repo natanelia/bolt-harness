@@ -3,8 +3,15 @@ use serde_json::Value;
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
 
+// The portability lab runs these same assertions against the packaged CLI
+// inside an isolated test machine. Only the trusted build can select its path.
+const CLI: &str = match option_env!("BOLT_RELOCATED_TEST_CLI") {
+    Some(path) => path,
+    None => env!("CARGO_BIN_EXE_bh"),
+};
+
 fn run(home: &Path, args: &[&str], code: i32) -> Value {
-    let out = Command::new(env!("CARGO_BIN_EXE_bh"))
+    let out = Command::new(CLI)
         .current_dir(home)
         .args(["--state", "receipts", "--json"])
         .args(args)
@@ -271,7 +278,7 @@ fn directory_links_unsafe_permissions_and_fifos_rejected() {
 #[test]
 fn requested_state_cannot_appear_inside_the_base() {
     let home = fixture();
-    let result = Command::new(env!("CARGO_BIN_EXE_bh"))
+    let result = Command::new(CLI)
         .current_dir(home.path())
         .args([
             "--state",
@@ -502,7 +509,7 @@ fn state_directory_aliases_cannot_enter_the_working_tree() {
     fs::create_dir(project.join("nested")).unwrap();
     symlink(&project, home.path().join("alias")).unwrap();
     for dest in ["alias/nested/inside", "work/nested/new/more/state"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_bh"))
+        let output = Command::new(CLI)
             .current_dir(home.path())
             .args([
                 "--state",

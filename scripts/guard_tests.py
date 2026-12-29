@@ -14,8 +14,10 @@ import random
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import tempfile
+import zlib
 
 from measure import parse_lines
 from report import fingerprint, manifest
@@ -129,6 +131,7 @@ class Trial:
             require(self.check("review", task["task"])["receipt"]["review"]["decision"] == "pending",
                     "An invalid review was recorded")
             run("apply", "--check", patch)
+            self.recovery(task["task"])
             saved.update(checks=result["after"]["passed"], guest_attempts=result["usage"]["guest_attempts"],
                          receipt_digest=result["after"]["digest"], export_roundtrip=True, git_apply_check=True,
                          invalid_human_feedback="denied")
@@ -154,6 +157,70 @@ class Trial:
             require(not (self.folder/"stale output").exists(), "Stale output created")
             saved["old_export"] = "denied"
         self.notes["git"] = saved
+
+    def recovery(self, task):
+        """Cut a disposable copy of an actual verified journal at every durable prefix."""
+        name = task + ".bolt"
+        original = self.folder/"state"/name
+        raw = original.read_bytes()
+        root = self.folder/"recovery"
+        root.mkdir(mode=0o700)
+        journal = root/name
+        offset, previous, frames = 0, bytes(32), []
+        kinds = ["started", "intent", "settled", "sealed", "intent", "settled", "prepared", "delivery"]
+        for i, kind in enumerate(kinds, 1):
+            magic, seq, size, chain = struct.unpack_from("<4sII32s", raw, offset)
+            require(magic == b"BH1\0" and seq == i and chain == previous, "Broken frame sequence")
+            end = offset + 44 + size + 4
+            body = json.loads(raw[offset+44:end-4])
+            require(body["kind"] == kind and zlib.crc32(raw[offset:end-4]) == struct.unpack_from("<I", raw, end-4)[0],
+                    "Wrong frame or checksum")
+            frames.append((offset, end, body))
+            previous = hashlib.sha256(raw[offset:end]).digest()
+            offset = end
+        require(offset == len(raw), "Extra journal bytes")
+
+        attempts = []
+        intents = {i: body["effect"] for i, (_, _, body) in enumerate(frames, 1) if body["kind"] == "intent"}
+
+        def inspect(data, fault, frame):
+            # Keep only the classification. Never persist journal bodies, paths or effect IDs.
+            journal.write_bytes(data)
+            good = fault == "intact"
+            expected = 0 if good else 6
+            result = self.check("review", task, state=root, expect=expected)
+            export = self.check("export", task, "--out", "recovery-copy", state=root, expect=expected)
+            dest = self.folder/"recovery-copy"
+            require(dest.exists() == good, "Recovery export disagrees with the journal")
+            require(journal.read_bytes() == data, "Read-only recovery changed the journal")
+            require(result["status"] == ("verified" if good else "unresolved"), "Wrong recovered status")
+            if good:
+                require((dest/"change.patch").read_bytes() == (self.folder/"user export/change.patch").read_bytes(),
+                        "Intact replay exported different bytes")
+            identified = [i for i, effect in intents.items() if effect in result.get("reason", "")]
+            expected_ids = [frame] if fault == "prefix" and frame in intents else []
+            require(identified == expected_ids, "Incorrect pending effect identity")
+            attempts.append(dict(fault=fault, frame=frame, review=result["exit"], export=export["exit"],
+                                 identified=identified[0] if identified else 0))
+
+        for i, (_, end, _) in enumerate(frames, 1):
+            if end < len(raw):
+                inspect(raw[:end], "prefix", i)
+            inspect(raw[:end-1], "torn", i)
+            corrupt = bytearray(raw)
+            corrupt[end-1] ^= 1
+            inspect(corrupt, "checksum", i)
+        offset, _, delivery = frames[-1]
+        delivery["elapsed_us"] = 0
+        bad = json.dumps(delivery, separators=(",", ":")).encode()
+        frame = raw[offset:offset+8] + struct.pack("<I", len(bad)) + raw[offset+12:offset+44] + bad
+        inspect(raw[:offset] + frame + struct.pack("<I", zlib.crc32(frame)), "inconsistent", 8)
+        inspect(raw + raw[offset:], "duplicate", 8)
+        inspect(raw, "intact", 8)
+        require(original.read_bytes() == raw, "Original receipt was changed")
+        self.notes["journal"] = dict(frames=kinds, interrupted_prefixes=7, torn_frames=8, checksum_errors=8,
+                                     inconsistent_delivery=1, duplicate_delivery=1, pending_effects_identified=2,
+                                     export_denials=25, intact_replay="verified", attempts=attempts)
 
     def search(self):
         rng = random.Random(20261220)

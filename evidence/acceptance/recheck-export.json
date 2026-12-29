@@ -1,5 +1,5 @@
 {
-  "delivery_us": 35097430,
+  "delivery_us": 25382195,
   "event": "terminal",
   "exit": 0,
   "receipt": {
@@ -129,7 +129,24 @@
             "C"
           ]
         ],
-        "id": 0
+        "id": 0,
+        "links": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "A",
+            "C"
+          ],
+          [
+            "B",
+            "A"
+          ]
+        ],
+        "removed": [
+          "B"
+        ]
       },
       "inventory": 44,
       "passed": 28,
@@ -175,12 +192,12 @@
       "revision": "6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"
     },
     "contract": {
-      "digest": "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+      "digest": "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
       "id": "stale-link/1",
       "origin": "Revision 2 witness and independent Rust graph oracle",
       "required": 44
     },
-    "elapsed_us": 35075652,
+    "elapsed_us": 25379757,
     "environment": {
       "host": "linux-x86_64",
       "language": "python",
@@ -201,7 +218,7 @@
       "spend_ceiling_microusd": 0
     },
     "longest_operation": {
-      "elapsed_us": 18423624,
+      "elapsed_us": 12932575,
       "operation": "baseline"
     },
     "obligations": [
@@ -212,7 +229,7 @@
         ],
         "id": "repro",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -227,7 +244,7 @@
         ],
         "id": "survivor",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -242,7 +259,7 @@
         ],
         "id": "previous",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -257,7 +274,7 @@
         ],
         "id": "boundary",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -272,7 +289,7 @@
         ],
         "id": "required",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -293,21 +310,21 @@
     },
     "route": "external",
     "schema": "bolt.receipt/1",
-    "started_ms": 1798012668176,
+    "started_ms": 1798021984713,
     "status": "verified",
-    "task": "1f1ab4f42ca21dea2e143c0255f9c2bb",
+    "task": "c8170a2bd7122300c700dc66e3dfb11e",
     "trace": {
-      "first_valid_candidate_us": 35075379,
+      "first_valid_candidate_us": 25371373,
       "memory": {
         "aggregate_enforced": false,
-        "controller_pss_peak_sample_kib": 2020,
-        "controller_vmhwm_estimate_kib": 2028,
+        "controller_pss_peak_sample_kib": 2288,
+        "controller_vmhwm_estimate_kib": 2296,
         "emulator_address_limit_mib": 512,
         "guest_limit_mib": 256,
-        "guest_worker_peak_rss_kib": 12540,
-        "host_available_start_mib": 7130,
+        "guest_worker_peak_rss_kib": 12564,
+        "host_available_start_mib": 7773,
         "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.",
-        "qemu_peak_rss_kib": 218452,
+        "qemu_peak_rss_kib": 220308,
         "reserved_mib": 640,
         "safety_margin_mib": 128,
         "workload_cgroup_peak_kib": null
@@ -316,9 +333,9 @@
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 5564,
-          "decision_gap_us": 68,
-          "finish_us": 8510,
+          "controller_cpu_us": 1394,
+          "decision_gap_us": 82,
+          "finish_us": 3717,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -342,15 +359,15 @@
           "queue_us": 0,
           "revision": "working",
           "seq": 1,
-          "start_us": 68,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 82,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 39,
-          "decision_gap_us": 142,
-          "finish_us": 8692,
+          "controller_cpu_us": 37,
+          "decision_gap_us": 177,
+          "finish_us": 3931,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -373,18 +390,18 @@
           "parents": [
             1
           ],
-          "queue_us": 8510,
+          "queue_us": 3717,
           "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68",
           "seq": 2,
-          "start_us": 8652,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 3894,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 970,
-          "decision_gap_us": 1436,
-          "finish_us": 303484,
+          "controller_cpu_us": 3748,
+          "decision_gap_us": 262,
+          "finish_us": 411617,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -407,18 +424,18 @@
           "parents": [
             2
           ],
-          "queue_us": 8692,
+          "queue_us": 3931,
           "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68",
           "seq": 3,
-          "start_us": 10128,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 4193,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 36805,
-          "decision_gap_us": 205,
-          "finish_us": 18727313,
+          "controller_cpu_us": 23497,
+          "decision_gap_us": 145,
+          "finish_us": 13344337,
           "gap_class": "controller",
           "memory_scope": "controller, QEMU and worker measured separately",
           "metrics": {
@@ -427,32 +444,32 @@
             "bytes_out": 4331,
             "command_exit": 0,
             "driver_exit": 0,
-            "first_byte_us": 18320994,
-            "guest_driver_us": 7009482,
-            "guest_uptime_at_driver_us": 6270749,
-            "qemu_cpu_us": 16350436,
-            "qemu_elapsed_us": 15992444,
-            "qemu_rss_kib": 218452,
+            "first_byte_us": 12939359,
+            "guest_driver_us": 5634310,
+            "guest_uptime_at_driver_us": 3547448,
+            "qemu_cpu_us": 11313792,
+            "qemu_elapsed_us": 10982668,
+            "qemu_rss_kib": 218024,
             "truncated": false,
-            "worker_rss_kib": 12512
+            "worker_rss_kib": 12564
           },
           "operation": "baseline",
           "outcome": "complete",
           "parents": [
             3
           ],
-          "queue_us": 303484,
+          "queue_us": 411617,
           "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68",
           "seq": 4,
-          "start_us": 303689,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 411762,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
           "controller_cpu_us": 1,
-          "decision_gap_us": 258,
-          "finish_us": 18727572,
+          "decision_gap_us": 287,
+          "finish_us": 13344626,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -475,18 +492,18 @@
           "parents": [
             4
           ],
-          "queue_us": 18727313,
+          "queue_us": 13344337,
           "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68",
           "seq": 5,
-          "start_us": 18727571,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 13344624,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 720,
-          "decision_gap_us": 3183,
-          "finish_us": 18731581,
+          "controller_cpu_us": 216,
+          "decision_gap_us": 211,
+          "finish_us": 13345266,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -509,18 +526,18 @@
           "parents": [
             5
           ],
-          "queue_us": 18727572,
+          "queue_us": 13344626,
           "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68",
           "seq": 6,
-          "start_us": 18730755,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 13344837,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 62106,
-          "decision_gap_us": 123,
-          "finish_us": 35070278,
+          "controller_cpu_us": 20999,
+          "decision_gap_us": 98,
+          "finish_us": 25370817,
           "gap_class": "controller",
           "memory_scope": "controller, QEMU and worker measured separately",
           "metrics": {
@@ -529,32 +546,32 @@
             "bytes_out": 4101,
             "command_exit": 0,
             "driver_exit": 0,
-            "first_byte_us": 34508405,
-            "guest_driver_us": 6951692,
-            "guest_uptime_at_driver_us": 4264997,
-            "qemu_cpu_us": 13721339,
-            "qemu_elapsed_us": 13511817,
-            "qemu_rss_kib": 218164,
+            "first_byte_us": 25059097,
+            "guest_driver_us": 5153803,
+            "guest_uptime_at_driver_us": 3434844,
+            "qemu_cpu_us": 10851787,
+            "qemu_elapsed_us": 10462126,
+            "qemu_rss_kib": 220308,
             "truncated": false,
-            "worker_rss_kib": 12540
+            "worker_rss_kib": 12448
           },
           "operation": "candidate",
           "outcome": "complete",
           "parents": [
             6
           ],
-          "queue_us": 18731581,
+          "queue_us": 13345266,
           "revision": "6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6",
           "seq": 7,
-          "start_us": 18731704,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 13345364,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 1283,
-          "decision_gap_us": 3820,
-          "finish_us": 35075380,
+          "controller_cpu_us": 405,
+          "decision_gap_us": 182,
+          "finish_us": 25371373,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -577,11 +594,11 @@
           "parents": [
             7
           ],
-          "queue_us": 35070278,
+          "queue_us": 25370817,
           "revision": "6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6",
           "seq": 8,
-          "start_us": 35074098,
-          "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+          "start_us": 25370999,
+          "task": "c8170a2bd7122300c700dc66e3dfb11e"
         }
       ]
     },
@@ -594,10 +611,10 @@
       "outstanding_microusd": 0,
       "provenance": "Offline. No metered provider or token billing. Local compute is timed separately."
     },
-    "valid_until_ms": 1798617468176
+    "valid_until_ms": 1798626784713
   },
   "schema": "bolt.event/1",
   "seq": 21,
   "status": "verified",
-  "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+  "task": "c8170a2bd7122300c700dc66e3dfb11e"
 }

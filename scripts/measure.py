@@ -61,6 +61,8 @@ def trial(binary, scenario, state, lang, budget):
         args = [binary, "--state", str(Path(session)/"private"), "--json", "--timeout", str(budget)]
         if scenario == "demo":
             args.extend(["demo", "--via", "agent", "--language", lang])
+        elif scenario == "preview":
+            args.extend(["preview", "--example", "both-removed", "--language", lang])
         elif scenario == "ask":
             args.extend(["ask", "--base", str(Path(__file__).resolve().parents[1]/"examples"/lang),
                          "--path", {"python": "graph.py", "javascript": "graph.js",
@@ -100,6 +102,14 @@ def trial(binary, scenario, state, lang, budget):
             else:
                 sample["qualified"] = bool(process.returncode == 0 and sample["status"] == "answered"
                                            and (scenario != "ask" or terminal["result"]["matches"] == 1))
+                if scenario == "preview":
+                    v = terminal["result"]
+                    sample["qualified"] &= (v["verification"] == "not_run" and "receipt" not in terminal
+                                            and not v["host_changes"] and v["after_removing_b"] == ["AC"]
+                                            and v["if_nothing_removed"] == ["AB", "AC", "BA"]
+                                            and v["checks_run"] == v["model_calls"] == v["metered_microusd"] == 0
+                                            and [r["edge"] for r in v["rows"] if r["predicted"] != r["expected"]] == ["BB"]
+                                            and not (Path(session)/"private").exists())
         except (ValueError, KeyError, TypeError):
             sample.update(status="unknown", qualified=False)
         sample["qualified"] &= elapsed <= budget*1_000_000
@@ -128,7 +138,7 @@ def summarize(rows):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--binary", action="append", required=True, help="NAME=PATH, repeat for paired trials")
-    p.add_argument("--scenario", choices=("demo", "ask", "doctor"), default="demo")
+    p.add_argument("--scenario", choices=("demo", "ask", "doctor", "preview"), default="demo")
     p.add_argument("--language", choices=("python", "javascript", "typescript"), default="python")
     p.add_argument("--rounds", required=True, type=int)
     p.add_argument("--seed", type=int, default=20261220)
@@ -141,7 +151,7 @@ def main():
         p.error("Choose 1–500 rounds, 0–5 warmups and unique names.")
     meta = dict(schema="bolt.measure/1", hardware=hardware(), scenario=args.scenario, language=args.language,
                 seed=args.seed, rounds=args.rounds, warmups=args.warmups, deadline_s=args.timeout,
-                state="new CLI process, private state and guest each time, host caches uncontrolled",
+                state="new CLI process, host caches uncontrolled, fresh private state and guests for demo only",
                 timing="external monotonic wall time including process launch and exit, excluding build and human review",
                 binaries={})
     for name, path in binaries.items():

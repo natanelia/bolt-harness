@@ -1,0 +1,3138 @@
+{
+  "files": {
+    "BoltJournal.cfg": "fccb18b06d4851ab4c40b0917a3d693f0a7b0f1bde63715992355a4734752a83",
+    "BoltJournal.tla": "5c0652ba3172d870256d917d779178df9a2d8933ea09fa9f359770f750f0337a",
+    "BoltMatrix.cfg": "200f7e4166c3b8f7571b7cb5cf2571f3f0f3b775d26cc281e32c58875c2bb373",
+    "BoltMatrix.tla": "c6e03ce88d949f99632c2b0633bd2c3b9f3ec3dfc695538998274d6be9ae41be",
+    "BoltOutput.cfg": "29dbb75307cfea39b1234869683c60be4b11af0d48a1ca5e2133104307396afe",
+    "BoltOutput.tla": "3291b2776b324be9e3fe029746cb2e099159f7197c8ef56369cc683c33311b2a",
+    "BoltRecovery.cfg": "272a6836989c590f38b33dbda1abd3be9ea90d5e7de352a6c6342896ae479025",
+    "BoltRecovery.tla": "dcf136201031884b6ec89a23fb188556c2590eb9254bb161daa9d6599ae37f1a",
+    "BoltRepair.cfg": "1b0dff4abb580e58f66a6efdb4d1b01dbb3d5106ade3deb1c7cdbb1fc59e3023",
+    "BoltRepair.tla": "f3ed675aec54b9f92f382695c4195ff852562e69ed884f2d0e5f1707eb2fb1df",
+    "BoltReplay.cfg": "a33faeb34d667d5f56b4cedf305b2ad67bf475c2a0b614dcb257d523baad026d",
+    "BoltReplay.tla": "66e793cf07f83bab19ea4086058445e2a322424d6ff2ed3f8e709897ac36b265",
+    "check.py": "233464b1e2358cf876c77ceda83e6fb4abd1336d818c2668f967675ccb370ad4",
+    "filter.tla.ts": "d3b9643a8e96f380c8c7d5da3465ea6bd12831c13ba17eccf268ec597ea6f967",
+    "package-lock.json": "3a87bbee1bbfc3d5ba1be6c7971c8efae881090105d1c8f8a70b4b3228266d95",
+    "package.json": "2dd47545df3b3c9eb4049cdd59026ed4d05dba000b253b4854818a0ced53db74",
+    "replay.py": "eb907e46369432948e8d7e338fbb74ce2db05b37309d882e0f2eb0e5fc40b347"
+  },
+  "matrix": {
+    "binary_sha256": "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c",
+    "rows": [
+      {
+        "first": 5,
+        "language": "python",
+        "mask": 9,
+        "passed": 30,
+        "prediction": 9,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 5,
+        "language": "typescript",
+        "mask": 9,
+        "passed": 30,
+        "prediction": 9,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 13,
+        "passed": 16,
+        "prediction": 13,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 12,
+        "passed": 2,
+        "prediction": 12,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 12,
+        "passed": 2,
+        "prediction": 12,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 10,
+        "passed": 2,
+        "prediction": 10,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 11,
+        "passed": 16,
+        "prediction": 11,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 5,
+        "passed": 29,
+        "prediction": 5,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 13,
+        "passed": 16,
+        "prediction": 13,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 0,
+        "passed": 2,
+        "prediction": 0,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 44,
+        "language": "typescript",
+        "mask": 1,
+        "passed": 44,
+        "prediction": 1,
+        "previous": true,
+        "skips": 0,
+        "verdict": "verified"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 0,
+        "passed": 2,
+        "prediction": 0,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 5,
+        "passed": 29,
+        "prediction": 5,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 7,
+        "passed": 28,
+        "prediction": 7,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 15,
+        "passed": 16,
+        "prediction": 15,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 4,
+        "passed": 2,
+        "prediction": 4,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 8,
+        "passed": 2,
+        "prediction": 8,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 4,
+        "passed": 2,
+        "prediction": 4,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 11,
+        "passed": 16,
+        "prediction": 11,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 3,
+        "passed": 28,
+        "prediction": 3,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 10,
+        "passed": 2,
+        "prediction": 10,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 2,
+        "passed": 2,
+        "prediction": 2,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 12,
+        "passed": 2,
+        "prediction": 12,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 14,
+        "passed": 2,
+        "prediction": 14,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 7,
+        "passed": 28,
+        "prediction": 7,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 8,
+        "passed": 2,
+        "prediction": 8,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 5,
+        "language": "javascript",
+        "mask": 9,
+        "passed": 30,
+        "prediction": 9,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 44,
+        "language": "javascript",
+        "mask": 1,
+        "passed": 44,
+        "prediction": 1,
+        "previous": true,
+        "skips": 0,
+        "verdict": "verified"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 15,
+        "passed": 16,
+        "prediction": 15,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 7,
+        "passed": 28,
+        "prediction": 7,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 14,
+        "passed": 2,
+        "prediction": 14,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 15,
+        "passed": 16,
+        "prediction": 15,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 3,
+        "passed": 28,
+        "prediction": 3,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 44,
+        "language": "python",
+        "mask": 1,
+        "passed": 44,
+        "prediction": 1,
+        "previous": true,
+        "skips": 0,
+        "verdict": "verified"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 13,
+        "passed": 16,
+        "prediction": 13,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 10,
+        "passed": 2,
+        "prediction": 10,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 0,
+        "passed": 2,
+        "prediction": 0,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 6,
+        "passed": 2,
+        "prediction": 6,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 4,
+        "passed": 2,
+        "prediction": 4,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 14,
+        "passed": 2,
+        "prediction": 14,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 11,
+        "passed": 16,
+        "prediction": 11,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 3,
+        "passed": 28,
+        "prediction": 3,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 8,
+        "passed": 2,
+        "prediction": 8,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "javascript",
+        "mask": 2,
+        "passed": 2,
+        "prediction": 2,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 6,
+        "passed": 2,
+        "prediction": 6,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 2,
+        "passed": 2,
+        "prediction": 2,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "python",
+        "mask": 5,
+        "passed": 29,
+        "prediction": 5,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      },
+      {
+        "first": 0,
+        "language": "typescript",
+        "mask": 6,
+        "passed": 2,
+        "prediction": 6,
+        "previous": true,
+        "skips": 0,
+        "verdict": "failed"
+      }
+    ],
+    "sha256": "dbb67a6591efd259bd9a59dbe7fd22e400fc92939785353db07a3bac8cc00bac"
+  },
+  "models": {
+    "BoltJournal": {
+      "depth": 16,
+      "distinct": 81,
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "generated": 115
+    },
+    "BoltMatrix": {
+      "depth": 1,
+      "distinct": 48,
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "generated": 96
+    },
+    "BoltOutput": {
+      "depth": 8,
+      "distinct": 37,
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "generated": 68
+    },
+    "BoltRecovery": {
+      "depth": 2,
+      "distinct": 64,
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "generated": 96
+    },
+    "BoltRepair": {
+      "depth": 13,
+      "distinct": 5287,
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "generated": 15047
+    },
+    "BoltReplay": {
+      "depth": 9,
+      "distinct": 101,
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "generated": 115
+    },
+    "filter.tla.ts": {
+      "depth": 5,
+      "distinct": 16,
+      "engines": [
+        "tla-ts"
+      ],
+      "generated": 65
+    }
+  },
+  "mutations": {
+    "accept-clear-all": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "NoFalseGreen",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "external",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "external",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "edit",
+          "pending": false,
+          "route": "external",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "clearAll",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "sealed",
+          "pending": false,
+          "route": "external",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "clearAll",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "none",
+          "pc": "candidate",
+          "pending": true,
+          "route": "external",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "clearAll",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "decide",
+          "pending": false,
+          "route": "external",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "clearAll",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "saved",
+          "pending": false,
+          "route": "external",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "verified"
+        }
+      ]
+    },
+    "accept-prepared-on-restart": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "CommittedDelivery",
+      "model": "BoltJournal",
+      "states": [
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 0,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 1,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "running",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 3,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 4,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "running",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 6,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 7,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 2,
+          "damaged": false,
+          "disk": 7,
+          "lost": false,
+          "pc": "restart",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 2,
+          "damaged": false,
+          "disk": 7,
+          "lost": false,
+          "pc": "recovered",
+          "result": "verified",
+          "sends": 2,
+          "stop": false
+        }
+      ]
+    },
+    "accept-stale-result": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "NoFalseGreen",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "edit",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "sealed",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "none",
+          "pc": "candidate",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "oldRevision",
+          "pc": "decide",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "oldRevision",
+          "pc": "saved",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "verified"
+        }
+      ]
+    },
+    "admit-untrusted-input": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "Authorized",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "editedTests",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "editedTests",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        }
+      ]
+    },
+    "borrow-control-bytes": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "ControlReserved",
+      "model": "BoltOutput",
+      "states": [
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "running",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "publish",
+          "plan": false,
+          "planWritten": true,
+          "progress": 161,
+          "terminal": 0,
+          "written": false
+        }
+      ]
+    },
+    "detach-complete-output": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "JoinedOnSuccess",
+      "model": "BoltOutput",
+      "states": [
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "running",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "publish",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "flush",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 96,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "flush",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": true
+        },
+        {
+          "acknowledged": true,
+          "dispatched": true,
+          "exit": "success",
+          "failed": false,
+          "joined": false,
+          "pc": "release",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": true
+        },
+        {
+          "acknowledged": true,
+          "dispatched": true,
+          "exit": "success",
+          "failed": false,
+          "joined": false,
+          "pc": "closed",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": true
+        }
+      ]
+    },
+    "discard-late-stop": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "StopSurvives",
+      "model": "BoltJournal",
+      "states": [
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 0,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 1,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "running",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 3,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 4,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "running",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 6,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 7,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 7,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": true
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 8,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": true
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 8,
+          "lost": false,
+          "pc": "sent",
+          "result": "verified",
+          "sends": 2,
+          "stop": true
+        }
+      ]
+    },
+    "drop-unknown-effect": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "UnknownBlocks",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "decide",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "saved",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "partial"
+        }
+      ]
+    },
+    "duplicate-baseline": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "ValidStep",
+      "model": "BoltReplay",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "agent",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "agent",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        }
+      ]
+    },
+    "forget-pending-id": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "EffectIdentity",
+      "model": "BoltRecovery",
+      "states": [
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "export": 6,
+          "fault": "prefix",
+          "frame": 2,
+          "identified": 2,
+          "lost": false,
+          "pc": "restart",
+          "result": "open",
+          "review": 6,
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "export": 6,
+          "fault": "prefix",
+          "frame": 2,
+          "identified": 2,
+          "lost": false,
+          "pc": "recovered",
+          "result": "unknown",
+          "review": 6,
+          "sends": 0,
+          "stop": false
+        }
+      ]
+    },
+    "forget-queued-output": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "BoundedBytes",
+      "model": "BoltOutput",
+      "states": [
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "running",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "publish",
+          "plan": false,
+          "planWritten": true,
+          "progress": 160,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "flush",
+          "plan": false,
+          "planWritten": true,
+          "progress": 160,
+          "terminal": 97,
+          "written": false
+        }
+      ]
+    },
+    "forget-torn-frame": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "CommittedDelivery",
+      "model": "BoltJournal",
+      "states": [
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 0,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 1,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "running",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 3,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 4,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        },
+        {
+          "acks": 1,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "running",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 5,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 6,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 7,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 0,
+          "damaged": false,
+          "disk": 8,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 2,
+          "damaged": true,
+          "disk": 8,
+          "lost": false,
+          "pc": "restart",
+          "result": "open",
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 2,
+          "damaged": true,
+          "disk": 8,
+          "lost": false,
+          "pc": "recovered",
+          "result": "verified",
+          "sends": 2,
+          "stop": false
+        }
+      ]
+    },
+    "hide-stale-result": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "OldRevisionIsStale",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "edit",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "sealed",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "none",
+          "pc": "candidate",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "oldRevision",
+          "pc": "decide",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "oldRevision",
+          "pc": "saved",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "partial"
+        }
+      ]
+    },
+    "ignore-stop": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "NoPostStopWork",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [
+            "stale"
+          ],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [
+            "stale"
+          ],
+          "verdict": "open"
+        }
+      ]
+    },
+    "join-stalled-output": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "NoBlockedJoin",
+      "model": "BoltOutput",
+      "states": [
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "blocked",
+          "failed": false,
+          "joined": false,
+          "pc": "release",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "blocked",
+          "failed": false,
+          "joined": true,
+          "pc": "closed",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        }
+      ]
+    },
+    "misgrade-filter": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "RuntimeAgrees",
+      "model": "BoltMatrix",
+      "states": [
+        {
+          "first": 44,
+          "language": "python",
+          "passed": 44,
+          "predicted": [
+            0
+          ],
+          "previous": true,
+          "rule": [
+            0
+          ],
+          "skips": 0,
+          "verdict": "verified"
+        }
+      ]
+    },
+    "permit-premature-export": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "MatchesRecovery",
+      "model": "BoltRecovery",
+      "states": [
+        {
+          "acks": 2,
+          "cut": 2,
+          "damaged": true,
+          "disk": 7,
+          "export": 6,
+          "fault": "torn",
+          "frame": 8,
+          "identified": 0,
+          "lost": false,
+          "pc": "restart",
+          "result": "open",
+          "review": 6,
+          "sends": 2,
+          "stop": false
+        },
+        {
+          "acks": 2,
+          "cut": 2,
+          "damaged": true,
+          "disk": 7,
+          "export": 6,
+          "fault": "torn",
+          "frame": 8,
+          "identified": 0,
+          "lost": false,
+          "pc": "recovered",
+          "result": "unknown",
+          "review": 6,
+          "sends": 2,
+          "stop": false
+        }
+      ]
+    },
+    "reissue-on-restart": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "NoAutomaticRetry",
+      "model": "BoltJournal",
+      "states": [
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 0,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 1,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "restart",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 2,
+          "lost": false,
+          "pc": "recovered",
+          "result": "unknown",
+          "sends": 1,
+          "stop": false
+        }
+      ]
+    },
+    "reject-exact-fit": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "RoomForControl",
+      "model": "BoltOutput",
+      "states": [
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "running",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "publish",
+          "plan": false,
+          "planWritten": true,
+          "progress": 160,
+          "terminal": 0,
+          "written": false
+        }
+      ]
+    },
+    "report-only": {
+      "engines": [
+        "tla-ts"
+      ],
+      "invariant": "sound",
+      "model": "filter.tla.ts",
+      "states": [
+        {
+          "ab": true,
+          "ac": true,
+          "ba": false,
+          "bb": false
+        },
+        {
+          "ab": false,
+          "ac": true,
+          "ba": false,
+          "bb": false
+        },
+        {
+          "ab": false,
+          "ac": true,
+          "ba": false,
+          "bb": true
+        }
+      ]
+    },
+    "send-before-intent": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "IntentBeforeDispatch",
+      "model": "BoltJournal",
+      "states": [
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 0,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 1,
+          "lost": false,
+          "pc": "writing",
+          "result": "open",
+          "sends": 0,
+          "stop": false
+        },
+        {
+          "acks": 0,
+          "cut": 0,
+          "damaged": false,
+          "disk": 1,
+          "lost": false,
+          "pc": "running",
+          "result": "open",
+          "sends": 1,
+          "stop": false
+        }
+      ]
+    },
+    "skip-export-recheck": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "FreshExport",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "edit",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "sealed",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "none",
+          "pc": "candidate",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "decide",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "saved",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "verified"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": true,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "review",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "verified"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": true,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "review",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 9,
+          "stops": [
+            "stale"
+          ],
+          "verdict": "verified"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": true,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "exported",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 9,
+          "stops": [
+            "stale"
+          ],
+          "verdict": "verified"
+        }
+      ]
+    },
+    "skip-plan-flush": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "PlanDelivered",
+      "model": "BoltOutput",
+      "states": [
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "running",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        }
+      ]
+    },
+    "succeed-without-output": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "NoEarlySuccess",
+      "model": "BoltOutput",
+      "states": [
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": true,
+          "planWritten": false,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": false,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "plan",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "running",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "publish",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 0,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "open",
+          "failed": false,
+          "joined": false,
+          "pc": "flush",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 96,
+          "written": false
+        },
+        {
+          "acknowledged": false,
+          "dispatched": true,
+          "exit": "success",
+          "failed": false,
+          "joined": false,
+          "pc": "release",
+          "plan": false,
+          "planWritten": true,
+          "progress": 0,
+          "terminal": 96,
+          "written": false
+        }
+      ]
+    },
+    "trust-saved-status": {
+      "engines": [
+        "tla-ts",
+        "tlc"
+      ],
+      "invariant": "FreshDelivery",
+      "model": "BoltRepair",
+      "states": [
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 0,
+          "observation": "none",
+          "pc": "ready",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "none",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "baseline",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "none",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "edit",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 1,
+          "observation": "none",
+          "pc": "sealed",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "none",
+          "pc": "candidate",
+          "pending": true,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": false,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "decide",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "open"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "saved",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 0,
+          "stops": [],
+          "verdict": "verified"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "saved",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 9,
+          "stops": [
+            "stale"
+          ],
+          "verdict": "verified"
+        },
+        {
+          "base": "reproduced",
+          "calls": 0,
+          "change": "correct",
+          "durable": true,
+          "freshAtDelivery": false,
+          "guests": 2,
+          "observation": "complete",
+          "pc": "review",
+          "pending": false,
+          "route": "recipe",
+          "stopMark": 9,
+          "stops": [
+            "stale"
+          ],
+          "verdict": "verified"
+        }
+      ]
+    }
+  },
+  "recovery": {
+    "binary_sha256": "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c",
+    "cases": [
+      {
+        "export": 6,
+        "fault": "prefix",
+        "frame": 1,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 1,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 1,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "prefix",
+        "frame": 2,
+        "identified": 2,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 2,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 2,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "prefix",
+        "frame": 3,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 3,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 3,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "prefix",
+        "frame": 4,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 4,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 4,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "prefix",
+        "frame": 5,
+        "identified": 5,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 5,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 5,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "prefix",
+        "frame": 6,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 6,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 6,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "prefix",
+        "frame": 7,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 7,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 7,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "torn",
+        "frame": 8,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "checksum",
+        "frame": 8,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "inconsistent",
+        "frame": 8,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 6,
+        "fault": "duplicate",
+        "frame": 8,
+        "identified": 0,
+        "review": 6
+      },
+      {
+        "export": 0,
+        "fault": "intact",
+        "frame": 8,
+        "identified": 0,
+        "review": 0
+      }
+    ],
+    "sha256": "6b6d58455f9135006f5caf96e36216f889675c2b8910664a607c251936d46ebb"
+  },
+  "schema": "bolt.formal/1",
+  "tlc_sha256": "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7",
+  "tools": {
+    "tla-ts": "0.0.24",
+    "tlc": "1.8.0"
+  },
+  "traces": {
+    "binary_sha256": "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c",
+    "cases": [
+      {
+        "calls": 1,
+        "case": "python-agent",
+        "event_count": 19,
+        "exported": true,
+        "guests": 2,
+        "route": "agent",
+        "sha256": "73f28dc009e94669b3d75c60cd979cdc0828499dbbfca059379df40ff9710bd1",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "correct",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver",
+          "export"
+        ],
+        "verdict": "verified"
+      },
+      {
+        "calls": 0,
+        "case": "python-recipe",
+        "event_count": 19,
+        "exported": false,
+        "guests": 2,
+        "route": "recipe",
+        "sha256": "389b793080ebf695a0e7110085b7e4a6133e6a1713cf803edd602a4df93612c9",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "correct",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver",
+          "leave"
+        ],
+        "verdict": "verified"
+      },
+      {
+        "calls": 0,
+        "case": "python-external",
+        "event_count": 21,
+        "exported": false,
+        "guests": 2,
+        "route": "external",
+        "sha256": "6d1ab80ef3e36e7c9c84fe20285aec28bb664b606295daab77f1c9f2497026bf",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "correct",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver",
+          "leave"
+        ],
+        "verdict": "verified"
+      },
+      {
+        "calls": 0,
+        "case": "clear-all",
+        "event_count": 21,
+        "exported": false,
+        "guests": 2,
+        "route": "external",
+        "sha256": "1b5621db343df909b5c0c1c3f517ab3821677fef6de29d232ff02cdf6de1335d",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "clearAll",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "failed"
+      },
+      {
+        "calls": 0,
+        "case": "both-removed",
+        "event_count": 21,
+        "exported": false,
+        "guests": 2,
+        "route": "external",
+        "sha256": "62abdee9a33d79732edca2c2c9b30c818d1205be673036f347f02b642fde8a46",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "bothRemoved",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "failed"
+      },
+      {
+        "calls": 0,
+        "case": "javascript-recipe",
+        "event_count": 19,
+        "exported": false,
+        "guests": 2,
+        "route": "recipe",
+        "sha256": "3ae6852b312fd723d4390846bb6c6aad2cd2412b84795ade514ca9bc16290bac",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "correct",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver",
+          "leave"
+        ],
+        "verdict": "verified"
+      },
+      {
+        "calls": 0,
+        "case": "typescript-external",
+        "event_count": 21,
+        "exported": false,
+        "guests": 2,
+        "route": "external",
+        "sha256": "f69ea4d628ae80ae1509a7072e5215d80649b7845959fd89b3f66edabecd9cf9",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "correct",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver",
+          "leave"
+        ],
+        "verdict": "verified"
+      },
+      {
+        "calls": 0,
+        "case": "recheck-export",
+        "event_count": 21,
+        "exported": false,
+        "guests": 2,
+        "route": "external",
+        "sha256": "53c9cd2c4c87ea31eb2f29e430ad94dd2fe72a7daf675f5f70e5b565a2707c17",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "correct",
+          "dispatchCandidate",
+          "complete",
+          "sync",
+          "deliver",
+          "leave"
+        ],
+        "verdict": "verified"
+      },
+      {
+        "calls": 0,
+        "case": "memory",
+        "event_count": 5,
+        "exported": false,
+        "guests": 0,
+        "route": "agent",
+        "sha256": "870fb51eff8dd9c13eb030a68cb30647fb88e19191eec09c94a36f71368ee352",
+        "steps": [
+          "exhausted",
+          "stop",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "exhausted"
+      },
+      {
+        "calls": 0,
+        "case": "timeout",
+        "event_count": 3,
+        "exported": false,
+        "guests": 0,
+        "route": "agent",
+        "sha256": "1667fabc1ec0f37001489d608f7317899012e90d5e6e023681652faf4789cd52",
+        "steps": [
+          "exhausted",
+          "stop",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "exhausted"
+      },
+      {
+        "calls": 0,
+        "case": "cancelled",
+        "event_count": 8,
+        "exported": false,
+        "guests": 1,
+        "route": "agent",
+        "sha256": "78df146f6c326bcd5536b954192f5054f7b0f6646a283dc22d7a27b36e635883",
+        "steps": [
+          "dispatchBase",
+          "cancelled",
+          "noBaseline",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "cancelled"
+      },
+      {
+        "calls": 0,
+        "case": "changed-during-run",
+        "event_count": 9,
+        "exported": false,
+        "guests": 1,
+        "route": "agent",
+        "sha256": "fc0f7da0fe951a5883769a6f362d14e7d399756670ff8318eeb95b27c355d20b",
+        "steps": [
+          "dispatchBase",
+          "reproduced",
+          "stale",
+          "stop",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "stale"
+      },
+      {
+        "calls": 0,
+        "case": "changed-test",
+        "event_count": 5,
+        "exported": false,
+        "guests": 0,
+        "route": "editedTests",
+        "sha256": "408638d881207b6eefe9e83c7e04ab8129162d36d5d2d3425ceba79ecb8c05d1",
+        "steps": [
+          "stop",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "blocked"
+      },
+      {
+        "calls": 0,
+        "case": "changed-patch",
+        "event_count": 5,
+        "exported": false,
+        "guests": 0,
+        "route": "changedDiff",
+        "sha256": "b79637364363dc1ba571a34543b298541aba5bd56229a1f842456574f333c0e8",
+        "steps": [
+          "stop",
+          "sync",
+          "deliver"
+        ],
+        "verdict": "stale"
+      }
+    ],
+    "export_sha256": "ea8b112b73e6983e41a832ffe70201253d0342e637a89e29f823e5cc842e2259"
+  }
+}

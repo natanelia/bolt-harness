@@ -1,30 +1,129 @@
+Profile   linux-arm64   compatibility test only
+Executable SHA-256   8c7838480092f4109ab084bb97bd0710519aac1a9b3f14c299e6444981ecb57e
+Carrier   sha256:e43bb54d7965c11dad37e0185c3fa5e151defe6bd75535495d06b672f41025c3
+Test executable   unit   ba7929e0026682fa5606d83eebc09917723320343517a5828170f70d41424070
+Test executable   cli   db2969a8d3f6ec41193ea172d3ebf2e2c617356459590756518c599f8ecd5c07
+
 Linux 6.12.123-0-virt aarch64
-bh 5.0.0-alpha.1
-Bolt 5.0.0-alpha.1   ·   linux-aarch64
+bh 5.0.0-alpha.2
+Bolt 5.0.0-alpha.2   ·   linux-aarch64
   Read-only inspection   available
+  Patch preview          available
   Rootless Docker CLI    false
   Local socket           false
   Linux guest            unsupported host profile
   Image                  sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75
   Providers              offline fake only   ·   $0.00
   Host publication       unavailable
-  No network or guest was started. Use bh doctor --live for a synthetic check.
-Created a fresh fixture, correct.patch and clear-all.patch.
+  No network or guest was started. Use bh preview for a read-only example without a guest.
+Created a fresh fixture, correct.patch, clear-all.patch and both-removed.patch.
+python · 3 static previews passed
+Created a fresh fixture, correct.patch, clear-all.patch and both-removed.patch.
+javascript · 3 static previews passed
+Created a fresh fixture, correct.patch, clear-all.patch and both-removed.patch.
+typescript · 3 static previews passed
   Inspect    graph.py   ·   one file   ·   no execution or account   ·   $0.00
 graph.py   ce4b5e4d6700
   Query 1   1 literal match
       2       return [(src, dst) for src, dst in links if src not in gone]
+  Query 2   2 literal matches
+      1   def remove_links(links, gone):
+      2       return [(src, dst) for src, dst in links if src not in gone]
   Rechecked this working file only. No repository code ran.
-Bolt 5.0   Stale links   ·   1a48d1b2b98fac0cb0784f05878b0919
+Bolt 5.0   Patch preview   ·   embedded fixture   ·   example diff
+  Read only   ·   no execution, model or account   ·   $0.00
+
+  graph.py   ·   LF   ·   static prediction
+  Remove B      AB AC BA   →   AC
+  Remove none   AB AC BA   →   AB AC BA
+
+  Link    Endpoint removed   Expected   Predicted
+  AC      neither            keep       keep
+  AB      destination        remove     remove
+  BA      origin             remove     remove
+  BB      both               remove     keep  mismatch
+
+  The filter disagrees with one endpoint rule. No checks ran.
+
+  --- a/graph.py
+  +++ b/graph.py
+  @@ -1,2 +1,2 @@
+   def remove_links(links, gone):
+  -    return [(src, dst) for src, dst in links if src not in gone]
+  +    return [(src, dst) for src, dst in links if (src not in gone and dst not in gone) or (src in gone and dst in gone)]
+
+  Candidate   bbb918816b2d2777a9c35a3e6228850a371f4e0f728dd4ae50ce02628372b7dc
+  Static endpoint membership only. Runtime behavior and preservation of previous inputs remain unchecked.
+  Use bh check on the Linux runner for verification.
+Portable inspection   ·   ee5bdb402c2a82219666854838796bb3
+  Recorded before   AB AC
+  Recorded after    AC
+  Patch and manifest agree. The original run is unauthenticated.
+  No checks were rerun and no live files were compared.
+
+--- a/graph.py
++++ b/graph.py
+@@ -1,2 +1,2 @@
+ def remove_links(links, gone):
+-    return [(src, dst) for src, dst in links if src not in gone]
++    return [(src, dst) for src, dst in links if src not in gone and dst not in gone]
+Bolt 5.0   Stale links   ·   19c1506308f915ea5db277ece7480a2f
   graph.py   ·   local fake agent   ·   44 cases
   Local only   ·   offline Linux VM   ·   no account   ·   $0.00
   120 s   ·   1024 MiB admission budget   ·   256 MiB guest cap   ·   private patch
 
 Blocked   ·   stale-link/1
   Reason     This build enables execution only on the validated Linux x86-64 host profile. Read-only inspection remains available.
-  Cost       $0.00   ·   0 fake model calls   ·   275.43 ms elapsed   ·   human review pending
+  Cost       $0.00   ·   0 fake model calls   ·   135.10 ms elapsed   ·   human review pending
 
-  bh review 1a48d1b2b98fac0cb0784f05878b0919
+  bh review 19c1506308f915ea5db277ece7480a2f
+  Include the same --state directory with these commands.
   Inspect    alias.py   ·   one file   ·   no execution or account   ·   $0.00
 Blocked   Only regular, non-link files can be read.
+
+running 21 tests
+test checker::tests::clear_all_and_mutation_are_independently_wrong ... ok
+test checker::tests::witness_and_full_inventory ... ok
+test edits::preview_tests::all_sixteen_binary_rules_in_each_language ... ok
+test edits::preview_tests::grouping_negation_and_boolean_constants ... ok
+test edits::preview_tests::parser_bounds_nesting_and_predicate_bytes ... ok
+test edits::tests::alternative_predicates_and_untrusted_decisions ... ok
+test edits::tests::patches_round_trip_all_runtimes ... ok
+test edits::tests::rejects_path_changes_fuzz_and_hidden_edits ... ok
+test guest::descriptor_test::client_does_not_inherit_extra_descriptors ... ok
+test guest::tests::live_probe ... ignored, requires the offline rootless QEMU profile
+test guest::tests::only_complete_frames_are_decoded ... ok
+test guest::tests::payload_contains_no_oracle_or_executable_path ... ok
+test guest::tests::stream_stays_bounded ... ok
+test runtime::tests::cancellation_takes_priority ... ok
+test sink::tests::no_failed_or_oversized_submission_is_reported_as_delivered ... ok
+test sink::tests::shutdown_joins_a_drained_worker_and_detaches_a_stalled_writer ... ok
+test verification_tests::export_is_inert_create_only_and_has_no_private_payload ... ok
+test verification_tests::human_feedback_is_separate_bound_and_create_only ... ok
+test verification_tests::interrupted_delivery_keeps_failures_and_cannot_grant_a_verdict ... ok
+test verification_tests::losing_any_durability_barrier_never_makes_a_terminal_receipt ... ok
+test verification_tests::positive_verdict_requires_every_input_and_current_evidence ... ok
+
+test result: ok. 20 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 26.24s
+
+
+running 15 tests
+test batched_literals_equal_independent_searches_with_separate_limits ... ok
+test changed_test_denied_before_guest_and_never_persisted ... ok
+test directory_links_unsafe_permissions_and_fifos_rejected ... ok
+test doctor_is_local_and_cli_errors_are_framed ... ok
+test fixture_is_create_only_and_dirty_work_stays_put ... ok
+test inspect_is_bounded_escaped_and_non_executing ... ok
+test journal_tail_and_damage_never_replay ... ok
+test memory_admission_is_independent_of_dollar_budget ... ok
+test nested_repositories_and_hardlinks_rejected ... ok
+test preview_id_guards_checker_before_dispatch ... ok
+test preview_preserves_line_endings_and_rejects_unapproved_diffs ... ok
+test requested_state_cannot_appear_inside_the_base ... ok
+test stale_patch_and_missing_base_never_run ... ok
+test state_directory_aliases_cannot_enter_the_working_tree ... ok
+test static_preview_is_portable_and_never_verifies_or_persists ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.61s
+
 ARM-COMPAT-PASS

@@ -1,0 +1,13 @@
+clippy 0.1.100 (20ddd01716 2026-11-25)
+cargo clippy --target aarch64-apple-darwin --all-targets --locked --offline -j 1 -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.82s
+cargo clippy --target x86_64-pc-windows-gnu --all-targets --locked --offline -j 1 -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 10.85s
+cargo clippy --target aarch64-pc-windows-gnullvm --all-targets --locked --offline -j 1 -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.15s
+cargo clippy --target aarch64-unknown-linux-musl --all-targets --locked --offline -j 1 -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.54s
+cargo clippy --target x86_64-apple-darwin --all-targets --locked --offline -j 1 -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.24s
+cargo clippy --target x86_64-unknown-linux-musl --all-targets --locked --offline -j 1 -- -D warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.96s

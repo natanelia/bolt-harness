@@ -1,0 +1,44 @@
+Windows x86-64 under Wine 10.7   exploratory Ctrl+Break via the Win32 API
+Executable SHA-256   c5852c0dbf2563052ae59c9e4b7d0417faa512f78c40687af981d290b8c9a344
+Carrier   sha256:251bcfab311a1fb8da7ec43988e1fa10d6f15dd9f07da76f9dd22505f1057525
+Bolt probe exit 101   child exit unconfirmed after 15 seconds
+Captured tail of synthetic console output
+
+wine-10.7
+wine: created the configuration directory '/tmp/home/prefix'
+Bolt 5.0.0-alpha.2   ·   windows-x86_64
+  Read-only inspection   available
+  Patch preview          available
+  Rootless Docker CLI    false
+  Local socket           false
+  Linux guest            unsupported host profile
+  Image                  sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75
+  Providers              offline fake only   ·   $0.00
+  Host publication       unavailable
+  No network or guest was started. Use bh preview for a read-only example without a guest.
+normal   exit 0   80438 answer bytes   244 ms after plan   0 stderr bytes
+stall   exit 5   0 answer bytes   1392 ms after plan   0 stderr bytes
+PIPES-PASS
+Console process count   1
+Cancellation probe started
+Read plan received
+Interrupt sent to test process
+Unconfirmed exit with 224 bytes, terminal code None
+
+thread 'main' (404) panicked at src/main.rs:142:17:
+The child did not confirm its exit in time
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+Independent Win32 control under the same compatibility profile
+Control binary 2a29464660902868ef7fffaa764d80097ec145cbdda52f3d7fd1265aa3048ed8
+Carrier sha256:251bcfab311a1fb8da7ec43988e1fa10d6f15dd9f07da76f9dd22505f1057525
+wine-10.7
+wine: created the configuration directory '/tmp/home/prefix'
+plain   child ready = true
+plain   exit 0   "ready\nno signal\n"
+handler   child ready = true
+handler   exit 0   "ready\nno signal\n"
+signal   child ready = true
+Ctrl+Break dispatched = true
+signal   exit 1   "ready\n"
+CONTROL-FINISHED

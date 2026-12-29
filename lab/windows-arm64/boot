@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+mkdir -p /tmp/root
+cd /tmp/root
+mkdir -p tmp/home bin dev proc sys var run root
+cp /vm/busybox bin/busybox
+cp /vm/init init
+ln -s busybox bin/sh
+ln -s usr/lib lib
+# Only files from the trusted compatibility harness enter the second ramdisk.
+tar -C tmp/home -xf -
+chmod 0555 init tmp/home/bh.exe
+cat /vm/wine.cpio.gz >/tmp/full.cpio
+length=$(stat -c %s /tmp/full.cpio)
+dd if=/dev/zero bs=1 count=$(((4-length%4)%4)) >> /tmp/full.cpio 2>/dev/null
+find . | cpio --quiet -o -H newc >> /tmp/full.cpio
+exec timeout 1500 qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a72 -smp 1 -m 2304 -nodefaults -serial stdio -nic none -monitor none -display none -no-reboot -kernel /vm/linux -initrd /tmp/full.cpio -append "console=ttyAMA0 quiet loglevel=0 rdinit=/init panic=-1 random.trust_cpu=on"

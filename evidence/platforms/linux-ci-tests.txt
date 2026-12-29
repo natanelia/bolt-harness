@@ -1,0 +1,12 @@
+test_effect_and_span_binding (__main__.Protocol.test_effect_and_span_binding) ... ok
+test_every_event_required (__main__.Protocol.test_every_event_required) ... ok
+test_frozen_contract_matches_sources_and_rejects_drift (__main__.Protocol.test_frozen_contract_matches_sources_and_rejects_drift) ... ok
+test_independent_reference (__main__.Protocol.test_independent_reference) ... ok
+test_no_implicit_authority (__main__.Protocol.test_no_implicit_authority) ... ok
+test_positive_claim_cannot_survive_mutations (__main__.Protocol.test_positive_claim_cannot_survive_mutations) ... ok
+test_terminal_and_bounds (__main__.Protocol.test_terminal_and_bounds) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.189s
+
+OK

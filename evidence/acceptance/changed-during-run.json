@@ -1,5 +1,5 @@
 {
-  "delivery_us": 18780274,
+  "delivery_us": 13428943,
   "event": "terminal",
   "exit": 5,
   "receipt": {
@@ -63,7 +63,24 @@
             "C"
           ]
         ],
-        "id": 0
+        "id": 0,
+        "links": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "A",
+            "C"
+          ],
+          [
+            "B",
+            "A"
+          ]
+        ],
+        "removed": [
+          "B"
+        ]
       },
       "inventory": 44,
       "passed": 28,
@@ -103,12 +120,12 @@
     },
     "candidate": null,
     "contract": {
-      "digest": "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+      "digest": "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
       "id": "stale-link/1",
       "origin": "Revision 2 witness and independent Rust graph oracle",
       "required": 44
     },
-    "elapsed_us": 18775073,
+    "elapsed_us": 13427987,
     "environment": {
       "host": "linux-x86_64",
       "language": "python",
@@ -129,7 +146,7 @@
       "spend_ceiling_microusd": 0
     },
     "longest_operation": {
-      "elapsed_us": 18491222,
+      "elapsed_us": 13186254,
       "operation": "baseline"
     },
     "obligations": [
@@ -140,7 +157,7 @@
         ],
         "id": "repro",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -153,7 +170,7 @@
         "evidence_refs": [],
         "id": "survivor",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "unavailable"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -166,7 +183,7 @@
         "evidence_refs": [],
         "id": "previous",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "unavailable"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -179,7 +196,7 @@
         "evidence_refs": [],
         "id": "boundary",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "unavailable"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -192,7 +209,7 @@
         "evidence_refs": [],
         "id": "required",
         "inputs": [
-          "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138",
+          "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be",
           "unavailable"
         ],
         "origin": "Revision 2 witness and independent Rust graph oracle",
@@ -218,21 +235,21 @@
     },
     "route": "agent",
     "schema": "bolt.receipt/1",
-    "started_ms": 1798012703345,
+    "started_ms": 1798022010126,
     "status": "stale",
-    "task": "8e56240caf3d91305fd4496a3e3a4504",
+    "task": "a15ca92effe2abce728cd44dc9c351b6",
     "trace": {
       "first_valid_candidate_us": null,
       "memory": {
         "aggregate_enforced": false,
-        "controller_pss_peak_sample_kib": 2008,
-        "controller_vmhwm_estimate_kib": 2016,
+        "controller_pss_peak_sample_kib": 2204,
+        "controller_vmhwm_estimate_kib": 2212,
         "emulator_address_limit_mib": 512,
         "guest_limit_mib": 256,
-        "guest_worker_peak_rss_kib": 12528,
-        "host_available_start_mib": 7235,
+        "guest_worker_peak_rss_kib": 12500,
+        "host_available_start_mib": 7803,
         "notes": "Separate peaks. Guest pages are also in QEMU. No dedicated aggregate cgroup or Docker daemon attribution. Host memory is an admission budget.",
-        "qemu_peak_rss_kib": 215964,
+        "qemu_peak_rss_kib": 217756,
         "reserved_mib": 640,
         "safety_margin_mib": 128,
         "workload_cgroup_peak_kib": null
@@ -241,9 +258,9 @@
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 1462,
-          "decision_gap_us": 102,
-          "finish_us": 8684,
+          "controller_cpu_us": 911,
+          "decision_gap_us": 107,
+          "finish_us": 3697,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -267,15 +284,15 @@
           "queue_us": 0,
           "revision": "working",
           "seq": 1,
-          "start_us": 102,
-          "task": "8e56240caf3d91305fd4496a3e3a4504"
+          "start_us": 107,
+          "task": "a15ca92effe2abce728cd44dc9c351b6"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 1023,
-          "decision_gap_us": 172,
-          "finish_us": 282942,
+          "controller_cpu_us": 1755,
+          "decision_gap_us": 212,
+          "finish_us": 235086,
           "gap_class": "controller",
           "memory_scope": "controller",
           "metrics": {
@@ -298,18 +315,18 @@
           "parents": [
             1
           ],
-          "queue_us": 8684,
+          "queue_us": 3697,
           "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68",
           "seq": 2,
-          "start_us": 8856,
-          "task": "8e56240caf3d91305fd4496a3e3a4504"
+          "start_us": 3909,
+          "task": "a15ca92effe2abce728cd44dc9c351b6"
         },
         {
           "cache": "none",
           "charge_microusd": 0,
-          "controller_cpu_us": 38830,
-          "decision_gap_us": 238,
-          "finish_us": 18774402,
+          "controller_cpu_us": 23553,
+          "decision_gap_us": 138,
+          "finish_us": 13421478,
           "gap_class": "controller",
           "memory_scope": "controller, QEMU and worker measured separately",
           "metrics": {
@@ -318,25 +335,25 @@
             "bytes_out": 4331,
             "command_exit": 0,
             "driver_exit": 0,
-            "first_byte_us": 18156741,
-            "guest_driver_us": 7844178,
-            "guest_uptime_at_driver_us": 4277744,
-            "qemu_cpu_us": 15906810,
-            "qemu_elapsed_us": 15184354,
-            "qemu_rss_kib": 215964,
+            "first_byte_us": 13055253,
+            "guest_driver_us": 6064313,
+            "guest_uptime_at_driver_us": 3865334,
+            "qemu_cpu_us": 12133701,
+            "qemu_elapsed_us": 11759877,
+            "qemu_rss_kib": 217756,
             "truncated": false,
-            "worker_rss_kib": 12528
+            "worker_rss_kib": 12500
           },
           "operation": "baseline",
           "outcome": "complete",
           "parents": [
             2
           ],
-          "queue_us": 282942,
+          "queue_us": 235086,
           "revision": "ce4b5e4d6700e5ce4197130ac8b319a9bed1c9eb2aa8d2e5ae98ea69bccbcb68",
           "seq": 3,
-          "start_us": 283180,
-          "task": "8e56240caf3d91305fd4496a3e3a4504"
+          "start_us": 235224,
+          "task": "a15ca92effe2abce728cd44dc9c351b6"
         }
       ]
     },
@@ -349,10 +366,10 @@
       "outstanding_microusd": 0,
       "provenance": "Offline. No metered provider or token billing. Local compute is timed separately."
     },
-    "valid_until_ms": 1798617503345
+    "valid_until_ms": 1798626810126
   },
   "schema": "bolt.event/1",
   "seq": 9,
   "status": "stale",
-  "task": "8e56240caf3d91305fd4496a3e3a4504"
+  "task": "a15ca92effe2abce728cd44dc9c351b6"
 }

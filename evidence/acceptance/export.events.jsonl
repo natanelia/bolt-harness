@@ -1,0 +1,1 @@
+{"event":"terminal","exit":0,"result":{"applied":false,"files":["change.patch","base.json","receipt.json","COMPLETE"],"id":"ee5bdb402c2a82219666854838796bb3","revision":"6aef7c57ca94d994d89da280af1687e2e44475185ef87b8b7edf60fcdb0707e6"},"schema":"bolt.event/1","seq":1,"status":"answered"}

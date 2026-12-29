@@ -1,0 +1,142 @@
+{
+  "distribution": "Debian trixie 13.8 main/binary-arm64",
+  "index_sha256": "5b9a010e6730e4019e90fcb81c92ad59f061955890d691b7d111637d3f8d3dab",
+  "packages": [
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/w/wine/wine64_10.0~repack-6_arm64.deb",
+      "Name": "wine64",
+      "SHA256": "b292ec1c66b4ec10f3038e712d00f30d251765986ffda6ba294ebb41467dde02",
+      "Size": "242676",
+      "Version": "10.0~repack-6"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/w/wine/libwine_10.0~repack-6_arm64.deb",
+      "Name": "libwine",
+      "SHA256": "91ad3178ec42932060a02b2735d40e4b7507704995e091aab2d96679178569f2",
+      "Size": "73323904",
+      "Version": "10.0~repack-6"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/g/glibc/libc6_2.41-12+deb13u5_arm64.deb",
+      "Name": "libc6",
+      "SHA256": "0966fc3da1a26cc57647c68b5736f791b6e7eb498173a7993f63b6c89b4ed4f5",
+      "Size": "2488872",
+      "Version": "2.41-12+deb13u5"
+    },
+    {
+      "Architecture": "all",
+      "Filename": "pool/main/libz/libz-mingw-w64/libz-mingw-w64_1.3.1+dfsg-2_all.deb",
+      "Name": "libz-mingw-w64",
+      "SHA256": "c4e6d6bfabe8b6d12c797736a3d762d83513b49f488d1aaf61d4526387a2dd3e",
+      "Size": "158548",
+      "Version": "1.3.1+dfsg-2"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/z/zlib/zlib1g_1.3.dfsg+really1.3.1-1+deb13u1_arm64.deb",
+      "Name": "zlib1g",
+      "SHA256": "0e41b3d7ad8ad7fcd36dd4d61ca91a70018478fc4af652e044f4be770784ddff",
+      "Size": "85028",
+      "Version": "1:1.3.dfsg+really1.3.1-1+deb13u1"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/f/freetype/libfreetype6_2.13.3+dfsg-1+deb13u2_arm64.deb",
+      "Name": "libfreetype6",
+      "SHA256": "e743a5b04183fcc2fc8347abadcecb30c82528012bd446f8168195bd1552721a",
+      "Size": "422360",
+      "Version": "2.13.3+dfsg-1+deb13u2"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/f/fontconfig/libfontconfig1_2.15.0-2.3_arm64.deb",
+      "Name": "libfontconfig1",
+      "SHA256": "872781cf62926b68c34a4302a3caae334ff8d4d83a2b2477f8fb454460aadc99",
+      "Size": "387092",
+      "Version": "2.15.0-2.3"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/e/expat/libexpat1_2.9.0-1~deb13u1_arm64.deb",
+      "Name": "libexpat1",
+      "SHA256": "d9e1c50fcdad079fe16d77f1578adcc763be1bf7f2da7fa8adca7010b0c84c83",
+      "Size": "113920",
+      "Version": "2.9.0-1~deb13u1"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/libp/libpng1.6/libpng16-16t64_1.6.48-1+deb13u6_arm64.deb",
+      "Name": "libpng16-16t64",
+      "SHA256": "57177299a638e30032a7191cc32a1b25fe4de7565164d770685d6d7f56771317",
+      "Size": "275220",
+      "Version": "1.6.48-1+deb13u6"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/b/brotli/libbrotli1_1.1.0-2+deb13u1_arm64.deb",
+      "Name": "libbrotli1",
+      "SHA256": "a8caceeddd3a407888234ef488e0a773299e05fac703c8695166a0a9bc86587f",
+      "Size": "293896",
+      "Version": "1.1.0-2+deb13u1"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/g/gcc-14/libgcc-s1_14.2.0-19_arm64.deb",
+      "Name": "libgcc-s1",
+      "SHA256": "1108bc87879833d6d9a145f22a4a15cddb34e065b4b5f4b97bee586adbac2851",
+      "Size": "54104",
+      "Version": "14.2.0-19"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/g/gcc-14/libstdc++6_14.2.0-19_arm64.deb",
+      "Name": "libstdc++6",
+      "SHA256": "6669b0c52a2e7c6af9adfdabce3ff6e286065cdfbc7b85280862b5f799daebee",
+      "Size": "637536",
+      "Version": "14.2.0-19"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/b/bzip2/libbz2-1.0_1.0.8-6_arm64.deb",
+      "Name": "libbz2-1.0",
+      "SHA256": "3537fe4fc577a60c8a9568873cd577db7ebc135eb8bb1825f18caf8972d9d2f2",
+      "Size": "37772",
+      "Version": "1.0.8-6"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/f/fontconfig/fontconfig-config_2.15.0-2.3_arm64.deb",
+      "Name": "fontconfig-config",
+      "SHA256": "10f643f467b51cf25fc18d1945bc61246dd8d8d1fe6bc712a2b1712c74ebc4d6",
+      "Size": "318304",
+      "Version": "2.15.0-2.3"
+    },
+    {
+      "Architecture": "all",
+      "Filename": "pool/main/f/fonts-dejavu/fonts-dejavu-core_2.37-8_all.deb",
+      "Name": "fonts-dejavu-core",
+      "SHA256": "86635b3d25b3655fc11cb3ecc3af59f0bf19643b02b94f2de48bd10253cdba12",
+      "Size": "840460",
+      "Version": "2.37-8"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/s/systemd/libudev1_257.13-1~deb13u1_arm64.deb",
+      "Name": "libudev1",
+      "SHA256": "459b1c9c17cc3c586e90d13d2a991715d498c6eed6c046cabf321021167bc380",
+      "Size": "144536",
+      "Version": "257.13-1~deb13u1"
+    },
+    {
+      "Architecture": "arm64",
+      "Filename": "pool/main/w/wine/wine64-preloader_10.0~repack-6_arm64.deb",
+      "Name": "wine64-preloader",
+      "SHA256": "c046e4a948ec3336c7b2c8a6e103979dcc08c589d653a3dc48527b6b593f7054",
+      "Size": "28868",
+      "Version": "10.0~repack-6"
+    }
+  ]
+}

@@ -12,6 +12,8 @@ import tarfile
 import time
 import zipfile
 
+from console_evidence import console_evidence
+
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = {
     "linux-x86_64": "x86_64-unknown-linux-musl",
@@ -72,7 +74,12 @@ def notices(zig):
     return files
 
 
-def pe_imports(data, offset):
+def pe_imports(data, offset, *, test_harness=False):
+    allowed = {"ntdll.dll", "kernel32.dll", "bcryptprimitives.dll"}
+    # The unoptimized Rust test harness also links the WinSock and user
+    # profile APIs. Distributed executables use the smaller, fixed import set.
+    if test_harness:
+        allowed.update({"ws2_32.dll", "userenv.dll"})
     """Read imported DLL names without loading a Windows executable."""
     count, = struct.unpack_from("<H", data, offset+6)
     width, = struct.unpack_from("<H", data, offset+20)
@@ -93,7 +100,7 @@ def pe_imports(data, offset):
             require(names, "Missing Windows imports")
             return sorted(names)
         name = data[physical(address):physical(address)+260].split(b"\0", 1)[0].decode("ascii").lower()
-        require(name in {"ntdll.dll", "kernel32.dll", "bcryptprimitives.dll"}
+        require(name in allowed
                 or (name.startswith("api-ms-win-") and name.endswith(".dll") and "/" not in name and "\\" not in name),
                 "Unexpected Windows runtime dependency")
         names.append(name)
@@ -146,7 +153,7 @@ def macho_profile(data, arm):
     return dict(minimum_macos=minimum, libraries=sorted(imports), ad_hoc_pages_verified=page_count)
 
 
-def inspect_native(label, data):
+def inspect_native(label, data, *, test_harness=False):
     arm = label.endswith("arm64")
     if label.startswith("linux"):
         require(data[:6] == b"\x7fELF\x02\x01", "Expect a 64-bit little-endian ELF")
@@ -163,7 +170,7 @@ def inspect_native(label, data):
         signature, machine = struct.unpack_from("<4sH", data, offset)
         require(signature == b"PE\0\0" and machine == (0xAA64 if arm else 0x8664), "Wrong PE architecture")
         require(struct.unpack_from("<H", data, offset+24+68)[0] == 3, "Expect Windows console subsystem")
-        return dict(libraries=pe_imports(data, offset))
+        return dict(libraries=pe_imports(data, offset, test_harness=test_harness))
     else:
         magic, arch, _, filetype = struct.unpack_from("<IIII", data)
         require(magic == 0xfeedfacf and filetype == 2 and arch == (0x100000C if arm else 0x1000007),
@@ -221,6 +228,50 @@ def make_archive(out, label, files, epoch, windows=False):
     return path
 
 
+def check_build_evidence(files, metadata):
+    """Require every distributed architecture and experiment to match its recordings."""
+    builds = [json.loads(line) for line in files["evidence/platforms/builds.jsonl"].splitlines()]
+    header = builds[0]
+    require(header["schema"] == "bolt.build/1" and header["revision"] == metadata["revision"]
+            and header["tools"]["compiler"] == metadata["compiler"], "Wrong build ledger")
+    rows = {r["label"]: r for r in builds[1:]}
+    require(len(rows) == len(builds) - 1 and set(rows) == set(TARGETS) | {"bytecode"}, "Incomplete build matrix")
+    for label, attrs in metadata["binaries"].items():
+        row = rows[label]
+        require(row["image_override"] is None and row["exit"] == 0 and row["elapsed_us"] > 0
+                and all(row[k] == value for k, value in attrs.items()), f"Wrong binary for {label}")
+    for label, path, marker in [("linux-arm64", "linux-arm64-qemu.txt", "ARM-COMPAT-PASS"),
+                                ("windows-x86_64", "windows-x86_64-wine.txt", "WIN-COMPAT-PASS"),
+                                ("windows-arm64", "windows-arm64-wine-qemu.txt", "WIN-COMPAT-PASS")]:
+        text = files["evidence/platforms/"+path].decode("utf-8")
+        expected = (20, 15) if label == "linux-arm64" else (19, 13)
+        require(rows[label]["sha256"] in text and marker in text and text.count("3 static previews passed") == 3
+                and text.count("Test executable   ") == 2 and text.count("test result: ok.") == 2
+                and all(f"test result: ok. {n} passed; 0 failed; {i} ignored;" in text
+                        for n, i in zip(expected, (1, 0))), f"Wrong compatibility transcript for {label}")
+    for label in ("linux-x86_64", "windows-x86_64", "windows-arm64"):
+        transcript = files[f"evidence/platforms/{label}-console.txt"].decode("utf-8")
+        console_evidence(transcript, label, rows[label]["sha256"])
+    require(rows["linux-x86_64"]["sha256"].encode() in files["evidence/platforms/linux-release-cli.txt"]
+            and b"15 passed; 0 failed" in files["evidence/platforms/linux-release-cli.txt"],
+            "Missing release process tests")
+    trials = json.loads(files["evidence/trials/release-paired.jsonl"].splitlines()[0])["binaries"]
+    sampled = rows["bytecode"]
+    require(sampled["exit"] == 0 and sampled["target"] == TARGETS["linux-x86_64"]
+            and trials["bytecode"]["sha256"] == sampled["sha256"]
+            and trials["bytecode"]["runner"] == sampled["image_override"] != trials["control"]["runner"]
+            and trials["control"]["sha256"] == rows["linux-x86_64"]["sha256"]
+            and all(b["version"] == metadata["version"] for b in trials.values()), "Experiment build drift")
+    control = trials["control"]
+    faults = json.loads(files["evidence/platforms/linux-faults.json"])
+    require(faults["image"] == control["runner"] and faults["disk"]["enospc"] and faults["cancel"]["carrier_absent"]
+            and faults["crash"]["carrier_absent_after_wait"] and faults["crash"]["exact_pending_effect"],
+            "Incomplete fault tests")
+    ci = json.loads(files["evidence/platforms/linux-ci.json"])
+    require(ci["schema"] == "bolt.ci/1" and ci["exit"] == 0 and ci["status"] == "verified" and ci["passed"] == 44
+            and ci["skipped"] == ci["metered_calls"] == 0, "Missing live CI result")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bins", type=Path, required=True, help="One <target>/bh[.exe] under this directory per target")
@@ -228,11 +279,14 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="Fresh output directory")
     parser.add_argument("--revision", required=True, help="Git revision used to build the six files")
     args = parser.parse_args()
-    revision = command("git", "rev-parse", "--verify", args.revision+"^{commit}")
+    revision = command("git", "rev-parse", "--verify", "--end-of-options", args.revision+"^{commit}")
     subprocess.run(["git", "diff", "--exit-code", revision, "--", "src", "Cargo.toml", "Cargo.lock", "guest", "examples"],
                    cwd=ROOT, check=True)
+    require(not command("git", "status", "--porcelain", "--untracked-files=no"),
+            "Package the recorded revision from a clean tree")
     epoch = int(command("git", "log", "-1", "--format=%ct"))
-    version = "5.0.0-alpha.1"
+    version = json.loads(command("cargo", "metadata", "--format-version", "1", "--no-deps",
+                                 "--locked", "--offline"))["packages"][0]["version"]
     out = args.out.absolute()
     out.mkdir(parents=True, exist_ok=False)
     binaries = {}
@@ -255,15 +309,29 @@ def main():
         f = ROOT/line
         if f.is_file() and not f.is_symlink():
             sources[line] = f.read_bytes()
-    common = {name: data for name, data in sources.items() if name == "README.md" or
-              name.startswith(("docs/", "examples/", "evidence/acceptance/", "evidence/platforms/"))}
-    if "evidence/report.html" in sources:
-        common["evidence/report.html"] = sources["evidence/report.html"]
+    # Every package keeps the complete reproduction path, with no live VCS
+    # metadata, npm installation, compiler caches, guest or private journals.
+    require(len({name.casefold() for name in sources}) == len(sources), "Case alias in release")
+    require(not any(name.endswith((".bolt", ".review", ".jar", ".pyc")) or "node_modules" in name.split("/")
+                    for name in sources), "Private record or development dependency in release")
+    check_build_evidence(sources, metadata)
+    common = dict(sources)
     common.update(notices(args.zig))
     common["BUILD.json"] = (json.dumps(metadata, sort_keys=True, indent=2)+"\n").encode()
     if "evidence/acceptance/summary.json" in common:
         run = json.loads(common["evidence/acceptance/summary.json"])
         require(run["binary_sha256"] == digests["linux-x86_64"]["sha256"], "Gate A used another binary")
+    for path in ["evidence/platforms/linux-guard-tests.json", "evidence/platforms/linux-faults.json",
+                 "evidence/platforms/linux-x86_64.json"]:
+        require(json.loads(common[path])["binary_sha256"] == digests["linux-x86_64"]["sha256"], "Wrong host test build")
+    formal = json.loads(common["evidence/formal/results.json"])
+    require(formal["traces"]["binary_sha256"] == formal["matrix"]["binary_sha256"]
+            == formal["recovery"]["binary_sha256"] == digests["linux-x86_64"]["sha256"],
+            "Wrong formal evidence build")
+    require(digests["linux-x86_64"]["sha256"].encode() in common["scripts/ci_check.py"], "Stale CI executable")
+    subprocess.run(["python3", "scripts/report.py", "--check"], cwd=ROOT, check=True)
+    for suite in ("test_ci_check.py", "test_recordings.py", "test_model_decisions.py"):
+        subprocess.run(["python3", "scripts/"+suite, "-q"], cwd=ROOT, check=True)
     archives = [make_archive(out, f"Bolt-{version}-source", sources, epoch, windows=True)]
     universal_files = dict(sources)
     universal_files.update(common)

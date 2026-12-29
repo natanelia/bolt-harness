@@ -2,6 +2,8 @@
 
 The Rust CLI writes newline-delimited UTF-8 objects with schema `bolt.event/1` when invoked with `--json`. A full process is the unit of observation. Do not use human-readable terminal text to decide a build.
 
+For a recorded run, `python3 scripts/report.py --check` reconstructs the frozen contract from the 14 Rust implementation files, the Cargo manifest and lock, the policy, the selected runner and a separate description of the 44 examples and expected outputs. The tests change each source input, an example and the image ID to detect drift. This check establishes internal consistency. Verify the origin of the archive separately.
+
 ## Accepting a change
 
 A change job succeeds only when its process exits 0, there is exactly one final `terminal` event, that event says `verified`, and the complete, current receipt covers the intended revision. Local inspection commands also exit 0. Their `answered` status is insufficient for a change.
@@ -21,6 +23,12 @@ The wrapper emits one `bolt.ci/1` object and propagates the result code. Supply 
 
 For the strict helper, a missing event, broken stream, extra terminal, unknown outcome, or inconsistent record produces exit 6. A mismatch with the requested candidate returns 5. If the CLI reported success but its full process exceeded the specified wall budget, the helper returns 3. It measures using Linux's suspend-aware clock. Script startup, executable validation and downstream review are not included in that process measurement. Invoke the helper in a trusted host job without untrusted hooks or parallel writers to its tool directory.
 
+## Preview and revision binding
+
+`bh preview --json --base examples/python --patch examples/python/agent.patch` returns an `answered` terminal event. The `result` object uses `bolt.preview/1`. It includes the exact canonical diff, base and candidate identities, four predicted decisions and both example outputs. Its `verification` is `not_run` and it has no receipt. A predictor disagreement is still a successful read-only answer.
+
+Save the full `result.candidate.revision` only after reviewing the patch. Supplying it to `bh check --expected-revision` and the CI consumer makes a postimage mismatch a pre-dispatch denial. Another diff spelling producing the same guarded file and mode has the same ID. A receipt also binds the original base, policy, runner and observed outcomes. The ID alone grants no authority.
+
 ## Event sequence
 
 | Event | Meaning |
@@ -34,6 +42,8 @@ For the strict helper, a missing event, broken stream, extra terminal, unknown o
 
 Sequence numbers start at 1. The exact external check path emits 21 events on success. It spans setup, diff import, isolation, baseline, external change, seal, candidate and acceptance. The recipe and local agent take 19 events each. The helper binds the stream to the receipt and its two unique guest effects. It rejects duplicate JSON keys, unbounded events, missing phases and truncated evidence. It keeps at most 256 KiB of input and accepts at most 32 records of at most 96 KiB each.
 
+The last receipt written by the controller is prepared before the final deadline and source checks. A separate delivery frame records their outcome. A public reader cannot release an uncommitted prefix, even if the prepared record looks complete. An incomplete stdout stream remains unknown. The [model replay](../formal/README.md) reconstructs the public transition sequence and tests its agreement with the protocol.
+
 ## Interpreting the receipt
 
 `bolt.receipt/1` binds the task to the control image, contract, policy, graph file, candidate revision and 44-case inventory. The complete trusted run includes before and after summaries, obligations, freshness cutoff, observed usage, human review state, memory scope and timing. File digests are domain-separated. Revision identities also cover path, file type and logical mode. All displayed abbreviations are for reading only.
@@ -44,4 +54,4 @@ A local `bh review TASK_ID` reopens private evidence and rechecks the preimage. 
 
 ## Exercising the consumer
 
-From the trusted source directory, run `python3 scripts/test_ci_check.py -v`. The unit fixtures reconstruct the sequence in memory using public terminal records. Tests remove each event in turn and change effects, required rows, flags, elapsed times, obligations, policy and memory. They also cover false successes, a stale candidate, duplicate keys, incomplete messages and extra final records. For a real integration test, run the checker above and repeat with `examples/python/clear-all.patch`. Expect exits 0 and 1 respectively.
+From the trusted source directory, run `python3 scripts/test_ci_check.py -v`. The unit fixtures load complete public JSON Lines recordings from the pinned acceptance run and confirm equality with the terminal files. Tests remove each event in turn and change effects, required rows, flags, elapsed times, obligations, policy and memory. They also cover false successes, a stale candidate, duplicate keys, incomplete messages and extra final records. For a real integration test, run the checker above and repeat with `examples/python/clear-all.patch`. Expect exits 0 and 1 respectively.

@@ -1,0 +1,58 @@
+{
+  "binary_sha256": "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c",
+  "cancel": {
+    "carrier_absent": true,
+    "export": 130,
+    "phase": "candidate",
+    "private_patch_retained": true,
+    "review": 130,
+    "signal": "SIGINT",
+    "terminal": "cancelled"
+  },
+  "crash": {
+    "auto_retry": false,
+    "carrier_absent_after_wait": true,
+    "confirm_removal_us": 239732,
+    "exact_pending_effect": true,
+    "export": 6,
+    "phase": "baseline",
+    "removal_probes": 2,
+    "review": 6,
+    "signal": "SIGKILL",
+    "terminal": "missing",
+    "wait_for_exit_us": 16936918
+  },
+  "disk": {
+    "checks": [
+      {
+        "bytes_retained": 4096,
+        "export": 6,
+        "review": 6,
+        "write": 6
+      },
+      {
+        "bytes_retained": 0,
+        "export": 6,
+        "review": 6,
+        "write": 6
+      }
+    ],
+    "enospc": true,
+    "isolated_tmpfs_bytes": 4096
+  },
+  "image": "sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75",
+  "inspected": [
+    "image",
+    "identity",
+    "user",
+    "capabilities",
+    "scratch",
+    "no host mounts",
+    "network off",
+    "process namespace",
+    "IPC off",
+    "logging off",
+    "automatic removal"
+  ],
+  "schema": "bolt.faults/1"
+}

@@ -1,0 +1,26 @@
+Profile   windows-x86_64   compatibility test only
+Executable SHA-256   c5852c0dbf2563052ae59c9e4b7d0417faa512f78c40687af981d290b8c9a344
+Carrier   sha256:cc408d480ea8e8d943556129534ef90d8f169fc0eda261f6d7e9b9165aaa5c17
+Test executable   console.exe   68825a59e7d0d5d0b766a631b63a2124672fbb4efc9073af5d95e7afbcb07e44
+Test executable   terminal   3d67ae9b66e70e6da01b81edcc06413c1c1db228b2e6e32f723d3f955671a598
+
+wine-10.7
+wine: created the configuration directory '/tmp/home/prefix'
+Bolt 5.0.0-alpha.2   ·   windows-x86_64
+  Read-only inspection   available
+  Patch preview          available
+  Rootless Docker CLI    false
+  Local socket           false
+  Linux guest            unsupported host profile
+  Image                  sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75
+  Providers              offline fake only   ·   $0.00
+  Host publication       unavailable
+  No network or guest was started. Use bh preview for a read-only example without a guest.
+normal   exit 0   80438 answer bytes   143 ms after plan   0 stderr bytes
+stall   exit 5   0 answer bytes   1470 ms after plan   0 stderr bytes
+PIPES-PASS
+{"account":"none","event":"plan","exposure":"local only","max_bytes":524288,"path":"line.md","queries":8,"sandbox":"non-executing source reader","schema":"bolt.event/1","scope":"one file","seq":1,"spend_ceiling_microusd":0}
+^C{"event":"terminal","exit":130,"reason":"Cancelled. No new work will start.","schema":"bolt.event/1","seq":2,"status":"cancelled"}
+
+interrupt   exit 130   control character sent 1
+CONSOLE-PASS

@@ -21,9 +21,9 @@ import sys
 import time
 
 
-EXECUTABLE = "8ee068d03c4adbd5bfaa67a8dd8bc9ebeb40a0c062367e23a37fb546092e39a1"
+EXECUTABLE = "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c"
 IMAGE = "sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75"
-CONTRACT = "f0873219a956f6b9d96f12df35534949b3de31790e07faaf3ecdb9a5bc902138"
+CONTRACT = "3bd70b471a219e668f7e74121ca833e40631ed9c5b537c45edd2fb5ea94463be"
 POLICY = "bolt.local-fixture/1"
 PROFILE = "linux-amd64/qemu-tcg/2"
 FILES = {"python": "graph.py", "javascript": "graph.js", "typescript": "graph.ts"}
@@ -146,6 +146,8 @@ def check_claims(r, lang, budget, memory):
         require(check["revision"] == revision["revision"])
     require(r["before"]["first_failure"]["id"] == 0 and r["before"]["first_failure"]["expected"] == [["A", "C"]])
     require(r["before"]["first_failure"]["actual"] == r["before"]["witness"]["output"])
+    require(r["before"]["first_failure"]["links"] == r["before"]["witness"]["previous"] and
+            r["before"]["first_failure"]["removed"] == ["B"])
     require(r["after"]["first_failure"] is None and r["base"]["mode"] == r["candidate"]["mode"]
             and r["base"]["revision"] != r["candidate"]["revision"])
     require([o["id"] for o in r["obligations"]] == ["repro", "survivor", "previous", "boundary", "required"])
@@ -247,6 +249,8 @@ def run(args):
     command = [path, "--bare", "--json", "--state", args.state.absolute(), "--timeout", str(args.timeout),
                "--memory-mib", str(args.memory_mib), "--max-spend", "0", "check", "--contract", "stale-link",
                "--language", args.language, "--base", args.base.absolute(), "--patch", args.patch.absolute()]
+    if args.expected_revision is not None:
+        command.extend(["--expected-revision", args.expected_revision])
     # Both script and executable must stay outside the candidate's write scope.
     # The child owns guest cancellation, teardown and durable receipts.
     events = bytearray()

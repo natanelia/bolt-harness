@@ -1,0 +1,18 @@
+Release executable SHA-256   248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c
+running 15 tests
+test batched_literals_equal_independent_searches_with_separate_limits ... ok
+test changed_test_denied_before_guest_and_never_persisted ... ok
+test directory_links_unsafe_permissions_and_fifos_rejected ... ok
+test doctor_is_local_and_cli_errors_are_framed ... ok
+test fixture_is_create_only_and_dirty_work_stays_put ... ok
+test inspect_is_bounded_escaped_and_non_executing ... ok
+test journal_tail_and_damage_never_replay ... ok
+test memory_admission_is_independent_of_dollar_budget ... ok
+test nested_repositories_and_hardlinks_rejected ... ok
+test preview_id_guards_checker_before_dispatch ... ok
+test preview_preserves_line_endings_and_rejects_unapproved_diffs ... ok
+test requested_state_cannot_appear_inside_the_base ... ok
+test stale_patch_and_missing_base_never_run ... ok
+test state_directory_aliases_cannot_enter_the_working_tree ... ok
+test static_preview_is_portable_and_never_verifies_or_persists ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s

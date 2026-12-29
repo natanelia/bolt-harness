@@ -1,0 +1,33 @@
+Profile   windows-arm64   compatibility test only
+Executable SHA-256   446f64b5a0dbefc218bd8e6f6f7112519033ae46efcd69c52168833a671af758
+Carrier   sha256:0a2b0cdb51a063e4633668ee8f5f2e8c394f28552d42c12ec12489904abd1f4a
+Test executable   console.exe   64ee60a6b836d17798788e98bb77e663c5e73cd1041469ceeb8ac805e9934d60
+Test executable   terminal   89ba8ff1ed6614e6f024bc4b0f1177888d797b93affde95d8d3d4a6505472ee4
+
+Linux 6.12.123-0-virt aarch64
+ARM64 Wine preloader installed
+wine-10.0 (Debian 10.0~repack-6)
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: could not open working directory L"C:\\windows\\system32\\", starting in the Windows directory.
+wine: failed to open L"C:\\windows\\syswow64\\rundll32.exe": c0000135
+Bolt 5.0.0-alpha.2   ·   windows-aarch64
+  Read-only inspection   available
+  Patch preview          available
+  Rootless Docker CLI    false
+  Local socket           false
+  Linux guest            unsupported host profile
+  Image                  sha256:4b06583614ff0d7874c89f3b8d01cec9bf01d8eb1341153ebf0e12562601ce75
+  Providers              offline fake only   ·   $0.00
+  Host publication       unavailable
+  No network or guest was started. Use bh preview for a read-only example without a guest.
+normal   exit 0   80438 answer bytes   1964 ms after plan   0 stderr bytes
+stall   exit 5   0 answer bytes   3256 ms after plan   0 stderr bytes
+PIPES-PASS
+{"account":"none","event":"plan","exposure":"local only","max_bytes":524288,"path":"line.md","queries":8,"sandbox":"non-executing source reader","schema":"bolt.event/1","scope":"one file","seq":1,"spend_ceiling_microusd":0}
+^C{"event":"terminal","exit":130,"reason":"Cancelled. No new work will start.","schema":"bolt.event/1","seq":2,"status":"cancelled"}
+
+interrupt   exit 130   control character sent 1
+CONSOLE-PASS

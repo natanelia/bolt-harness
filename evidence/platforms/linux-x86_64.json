@@ -1,5 +1,7 @@
 {
-  "version": "5.0.0-alpha.1",
+  "schema": "bolt.native/1",
+  "binary_sha256": "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c",
+  "version": "5.0.0-alpha.2",
   "host": "linux-x86_64",
   "os": "Linux",
   "release": "6.18.64",
@@ -10,6 +12,8 @@
     "typescript"
   ],
   "portable_review": true,
+  "preview_cases": 9,
+  "changed_revision_cases": 3,
   "guest_exercised": false,
   "passed": true
 }

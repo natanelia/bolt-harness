@@ -2,7 +2,7 @@
 
 ## Requirements
 
-Use an x86-64 Linux machine with a local rootless Docker engine, seccomp, a working Unix socket and sufficient free memory. The preview uses QEMU software emulation. KVM access is unnecessary. The profile was exercised on Linux x86-64. WSL2, Linux ARM64, Windows and macOS can use the source reader and portable inspection commands. They do not gain local execution rights from a successful cross-build.
+Use an x86-64 Linux machine with a local rootless Docker engine, seccomp, a working Unix socket and sufficient free memory. The trusted child startup path uses Linux `close_range` with `CLOSE_RANGE_CLOEXEC` to prevent unrelated open descriptors from reaching Docker. A host or outer sandbox that blocks this operation cannot use the execution profile. The preview uses QEMU software emulation. KVM access is unnecessary. The profile was exercised on Linux x86-64. WSL2, Linux ARM64, Windows and macOS can use the source reader and portable inspection commands. They do not gain local execution rights from a successful cross-build.
 
 The controller searches `/usr/local/bin/docker` and `/usr/bin/docker`. It checks the conventional local socket at `/var/run/docker.sock` and then the user-owned rootless socket under `/run/user/UID`. It pins the selected socket identity within the task. The daemon must identify as rootless Linux x86-64 with seccomp. A different Docker context, remote daemon, TCP endpoint or repository configuration cannot supply a runtime.
 
@@ -62,7 +62,9 @@ The profile does not establish an aggregate cgroup for the whole desktop. Host m
 
 Ctrl+C seals new dispatch. Bolt checks the exact per-effect container label and the ID acknowledged by the local engine. It terminates a remaining matching instance and queries the engine again. If termination cannot be established, the result is unresolved. The controller never turns a lost acknowledgment into a successful task or an automatic retry.
 
-A crash can leave a journal without a final receipt. Keep the journal and use `bh review TASK_ID` to diagnose the pending effect. A local operator can inspect the exact label with `docker container ls --all --filter label=org.bolt.effect=EFFECT_ID` on the same pinned engine. Never remove an unrelated container. Automated reconciliation after a crash is outside this preview.
+A crash can leave a journal without a final delivery decision. A complete prepared receipt alone is insufficient. Keep the journal and use `bh review TASK_ID` to diagnose the pending effect. A local operator can inspect the exact label with `docker container ls --all --filter label=org.bolt.effect=EFFECT_ID` on the same pinned engine. Never remove an unrelated container. Automated reconciliation after a crash is outside this preview.
+
+The optional [fault lab](../scripts/fault_lab.py) deliberately fills a 4 KiB tmpfs in a locked-down container with no host mounts. It also sends interrupts and kills one disposable test controller. It inspects only the selected test carrier, checks an outstanding effect remains unresolved after restart and waits for the independent guest watchdog and automatic carrier removal. It does not restart the failed task.
 
 ## Components and distribution
 

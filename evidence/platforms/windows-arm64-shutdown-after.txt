@@ -1,0 +1,31 @@
+Release candidate   after the shutdown change
+Source revision   55c43d5b7140ebe72305b8bdbd338da9c178e0a5
+Compatibility environment   sha256:c8490a375ebc6856b7bcc9997d662b5646c47b405d40ddb820b2438a68380b01
+Release SHA-256   446f64b5a0dbefc218bd8e6f6f7112519033ae46efcd69c52168833a671af758
+Unit SHA-256   c7b7ae59849227aba8c6d87c2c38c7b5e9d94747d87bd79a9b2096c8395d99ac
+
+Linux 6.12.123-0-virt aarch64
+ARM64 Wine preloader installed
+wine-10.0 (Debian 10.0~repack-6)
+trial 0 version 0 stdout 17 stderr 580
+trial 0 unit 0 stdout 1610 stderr 0
+test verification_tests::positive_verdict_requires_every_input_and_current_evidence ... ok
+
+test result: ok. 19 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 40.34s
+
+trial 1 standalone 0 stdout 17 stderr 0
+trial 1 doctor 0 stdout 505 stderr 0
+trial 1 preview 0 stdout 1833 stderr 0
+trial 2 standalone 0 stdout 17 stderr 0
+trial 2 doctor 0 stdout 505 stderr 0
+trial 2 preview 0 stdout 1833 stderr 0
+trial 3 standalone 0 stdout 17 stderr 0
+trial 3 doctor 0 stdout 505 stderr 0
+trial 3 preview 0 stdout 1833 stderr 0
+trial 4 standalone 0 stdout 17 stderr 0
+trial 4 doctor 0 stdout 505 stderr 0
+trial 4 preview 0 stdout 1833 stderr 0
+trial 5 standalone 0 stdout 17 stderr 0
+trial 5 doctor 0 stdout 505 stderr 0
+trial 5 preview 0 stdout 1833 stderr 0
+DONE

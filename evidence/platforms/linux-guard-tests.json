@@ -1,9 +1,9 @@
 {
   "architecture": "x86_64",
-  "binary_sha256": "8ee068d03c4adbd5bfaa67a8dd8bc9ebeb40a0c062367e23a37fb546092e39a1",
-  "cli_processes": 143,
+  "binary_sha256": "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c",
+  "cli_processes": 199,
   "host": "Linux",
-  "live_guest": false,
+  "live_guest": true,
   "results": {
     "batched_search": {
       "files": 100,
@@ -17,11 +17,17 @@
     },
     "git": {
       "changed_mode": "stale",
+      "checks": 44,
       "distinct_versions": 3,
       "eol": "crlf",
+      "export_roundtrip": true,
       "git": "git version 2.56.1",
+      "git_apply_check": true,
+      "guest_attempts": 2,
+      "invalid_human_feedback": "denied",
       "manifest_entries": 30,
       "mode": "0o640",
+      "old_export": "denied",
       "preserved": [
         "commit",
         "index",
@@ -31,8 +37,213 @@
         "timestamps",
         "untracked files"
       ],
+      "receipt_digest": "de1a0b14445d92c70288ea472895f2996c4cfb7f3ef4836190d487f5a354c251",
       "same_bytes_new_file": "stale",
-      "terminal_status": "exhausted"
+      "terminal_status": "verified"
+    },
+    "journal": {
+      "attempts": [
+        {
+          "export": 6,
+          "fault": "prefix",
+          "frame": 1,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 1,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 1,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "prefix",
+          "frame": 2,
+          "identified": 2,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 2,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 2,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "prefix",
+          "frame": 3,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 3,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 3,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "prefix",
+          "frame": 4,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 4,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 4,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "prefix",
+          "frame": 5,
+          "identified": 5,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 5,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 5,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "prefix",
+          "frame": 6,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 6,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 6,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "prefix",
+          "frame": 7,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 7,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 7,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "torn",
+          "frame": 8,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "checksum",
+          "frame": 8,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "inconsistent",
+          "frame": 8,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 6,
+          "fault": "duplicate",
+          "frame": 8,
+          "identified": 0,
+          "review": 6
+        },
+        {
+          "export": 0,
+          "fault": "intact",
+          "frame": 8,
+          "identified": 0,
+          "review": 0
+        }
+      ],
+      "checksum_errors": 8,
+      "duplicate_delivery": 1,
+      "export_denials": 25,
+      "frames": [
+        "started",
+        "intent",
+        "settled",
+        "sealed",
+        "intent",
+        "settled",
+        "prepared",
+        "delivery"
+      ],
+      "inconsistent_delivery": 1,
+      "intact_replay": "verified",
+      "interrupted_prefixes": 7,
+      "pending_effects_identified": 2,
+      "torn_frames": 8
     },
     "output_stall": {
       "exit": 5,

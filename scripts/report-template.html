@@ -49,7 +49,7 @@ p,dd{color:var(--muted)}
 .intro p{font-size:17px}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 2px 4px #20335a04}
 nav{margin:28px 0 16px}
-fieldset{display:grid;grid-template-columns:repeat(6,1fr);padding:4px;border:1px solid var(--line);gap:3px;
+fieldset{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:4px;border:1px solid var(--line);gap:3px;
   border-radius:12px;background:#e9edf5;min-width:0}
 label{min-width:0}
 label span{display:block;text-align:center;padding:10px 4px;font-size:14px;font-weight:560;border-radius:8px;cursor:pointer;color:#44536a}
@@ -137,7 +137,8 @@ tr:hover td,tr:hover th[scope=row]{background:var(--shade)}
 .guard-table th[scope=row]{width:31%}
 .guards .result{font-size:13px;font-weight:620;color:var(--blue)}
 .guards .result.good{color:var(--pass)}
-#paired{padding:18px 23px 6px;border-top:1px solid var(--line)}
+#paired,#memory-test{padding:18px 23px 6px;border-top:1px solid var(--line)}
+#memory-test .note{margin:0 0 13px}
 #paired h3{margin-bottom:7px}
 #paired details{margin-top:15px}
 .plot{display:block;max-width:100%;width:100%;min-width:600px}
@@ -151,8 +152,62 @@ tr:hover td,tr:hover th[scope=row]{background:var(--shade)}
 footer{display:flex;align-items:flex-start;gap:24px;justify-content:space-between;padding:24px 0 40px;color:var(--muted);font-size:13px}
 footer p{max-width:75ch}
 footer b{font-weight:640;white-space:nowrap}
+.explorer,.stepper{padding:21px 24px}
+.explorer .row,.stepper .row{flex-wrap:wrap;gap:12px}
+select{font-family:inherit;font-weight:550;font-size:14px;line-height:1.4;color:var(--ink);background:var(--paper);border:1px solid #bac4d5;padding:9px 12px;border-radius:8px;max-width:100%;min-height:40px}
+select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#filters,.model-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#filters{margin:18px 0}
+#filters label{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;align-items:center;border:1px solid #cdd5e2;border-radius:10px;padding:13px;cursor:pointer}
+#filters label:has(:checked){border-color:var(--accent);background:var(--tint)}
+#filters label:hover{border-color:var(--accent)}
+#filters b{font:650 16px/1.4 var(--mono)}
+#filters input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+#filters small{grid-column:1/-1;line-height:1.4;color:var(--muted);font-size:13px}
+#filter-result{background:var(--shade);padding:16px 18px;border-radius:10px}
+#filter-detail,#step-details{margin-top:4px}
+.button:disabled{cursor:default;color:var(--muted);background:var(--shade);box-shadow:none;border-color:var(--line)}
+.footnote{font-size:13px;padding-top:13px}
+.model-grid{padding:20px 24px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.model-grid b{font-size:24px;color:var(--ink);display:block;letter-spacing:-.03em;line-height:1.3}
+#model-heading{scroll-margin-top:18px}
+#counter-story{margin-top:10px;max-width:90ch}
+.range-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:13px;margin:17px 0}
+.range-row button{padding:7px 12px;font-size:18px}
+#counter-position{width:100%;margin:0;accent-color:var(--accent);height:28px}
+#step-index{font-size:13px;color:var(--muted);min-width:7ch;text-align:right}
+.snapshot{padding:15px 18px;border-radius:10px;background:var(--shade);overflow-wrap:anywhere}
+.snapshot.invalid{background:var(--peach);color:var(--miss)}
+.snapshot.invalid p{color:#802b24}
+.stepper details{margin-top:14px}
+.stepper{padding-bottom:5px}
+#reader-note{margin-top:12px}
+#decisions .row{margin:13px 0}
+#signals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin:0 0 14px;padding:0;border:none}
+#signals label{display:flex;align-items:center;gap:9px;min-height:46px;background:var(--shade);font-size:14px;font-weight:600;padding:9px 12px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+#signals label:has(:checked){border-color:var(--accent);background:var(--tint)}
+#signals input{flex-shrink:0;width:18px;height:18px;accent-color:var(--accent);margin:0}
+#decision-note{padding-bottom:12px}
+#recovery-scroll{max-height:310px}
+#recovery-scroll table{min-width:560px}
+#model-json{font:13px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:14px}
+@media(max-width:790px){
+  #filters,.model-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .explorer,.stepper,.model-grid{padding:17px}
+  .stepper{padding-bottom:0}
+}
+@media(max-width:500px){
+  #filters label{padding:11px}
+  #filters small{font-size:12px}
+  .range-row{gap:8px}
+  #step-index{grid-column:1/-1;grid-row:2;text-align:center}
+  #mutation{width:100%}
+}
 @media(max-width:960px){
   label span{font-size:13px}
+  #attempts{grid-template-columns:repeat(12,minmax(0,1fr))}
+  #attempts label{grid-column:span 3}
+  #attempts label:nth-of-type(-n+3){grid-column:span 4}
   .panel-top,figure,aside{padding:18px}
   .metric+.metric{padding-left:14px}
   .metric b{font-size:17px}
@@ -161,7 +216,7 @@ footer b{font-weight:640;white-space:nowrap}
 }
 @media(max-width:790px){
   main{padding-top:26px}
-  fieldset{grid-template-columns:repeat(3,1fr)}
+  #attempts{grid-template-columns:repeat(12,minmax(0,1fr))}
   aside{grid-template-columns:1fr 1fr}
   .metric:nth-child(3){padding-left:0;border-left:0}
   .timing-top{grid-template-columns:1fr}
@@ -178,6 +233,7 @@ footer b{font-weight:640;white-space:nowrap}
   .wrap{min-height:60px;gap:6px}
   .brand{font-size:19px;gap:6px}
   .brand svg{width:23px}
+  .model-link{display:none}
   .button{font-size:13px;padding:10px 12px;gap:5px}
   .actions{gap:6px}
   .intro p{font-size:15px}
@@ -210,14 +266,63 @@ footer b{font-weight:640;white-space:nowrap}
   .evidence{padding:4px 16px}
   .evidence dl{grid-template-columns:1fr;gap:5px}
   .evidence dd{margin-bottom:7px}
-  #paired{padding:16px 16px 4px}
+  #paired,#memory-test{padding:16px 16px 4px}
   footer{flex-wrap:wrap;gap:12px}
 }
-@media(max-width:385px){
-  fieldset{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:356px){
+  #attempts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #attempts label,#attempts label:nth-of-type(-n+3){grid-column:span 1}
+  #attempts label:last-child{grid-column:span 2}
+}
+@media(max-width:500px){
   .button svg{display:none}
   .metric small{display:block}
   .wrap{min-height:55px}
+}
+@media screen and (prefers-color-scheme:dark){
+  :root{color-scheme:dark;--ink:#edf1fa;--muted:#b3bfd4;--line:#354055;--bg:#101521;--paper:#19202e;
+    --accent:#b4afff;--tint:#29284b;--deep:#cfccff;--pass:#6ce1bd;--mint:#113c34;--miss:#ffab9d;
+    --peach:#442329;--shade:#222b3d;--blue:#b8c7ef}
+  .skip:focus,fieldset{background:#101521}
+  .brand svg path{fill:var(--accent)}
+  .button.primary{background:#6154d5;border-color:#887ee4}
+  .button.primary:hover{background:#5045bd}
+  label span,pre,th,#filters small{color:var(--muted)}
+  label span:hover{background:var(--shade)}
+  label input:checked+span{background:#333256}
+  figure{background:linear-gradient(180deg,var(--paper),#161e2c)}
+  .diagram circle{fill:var(--paper)}
+  .diagram circle[stroke-dasharray]{fill:#242e42;stroke:#7685a0}
+  .diagram text{fill:var(--ink)}
+  .diagram line[stroke="#77849a"]{stroke:#a6b2c8}
+  .diagram [stroke="#087259"]{stroke:var(--pass)}
+  .diagram [stroke="#475b79"]{stroke:var(--blue)}
+  .diagram [stroke="#bc402f"]{stroke:var(--miss)}
+  .diagram marker path[fill="#087259"]{fill:var(--pass)}
+  .diagram marker path[fill="#475b79"]{fill:var(--blue)}
+  .diagram marker path[fill="#bc402f"]{fill:var(--miss)}
+  .removed,.snapshot.invalid p{color:var(--miss)}
+  .removed{background:var(--peach)}
+  .added{background:var(--mint);color:var(--pass)}
+  .proposal{background:#8e82ee}
+  .other{background:#596582}
+  .plot text{fill:var(--muted)}
+  .plot line{stroke:var(--line)}
+  .plot polyline[stroke="#394f70"]{stroke:var(--blue)}
+  .plot circle[fill="#394f70"]{fill:var(--blue)}
+  .plot polyline[stroke="#6d5dd5"]{stroke:#8e82ee}
+  .plot circle[fill="#6d5dd5"]{fill:#8e82ee}
+  .button:hover,select,#filters label{border-color:#586781}
+  #filters label:has(:checked){border-color:var(--accent)}
+}
+@media(forced-colors:active){
+  #attempts input:checked+span{outline:2px solid Highlight}
+  #filters label:has(:checked){border:2px solid Highlight}
+  .diagram circle{stroke:CanvasText;fill:Canvas}
+  .diagram text,.diagram marker path{fill:CanvasText}
+  .diagram line,.plot polyline{stroke:CanvasText}
+  .plot polyline:last-of-type{stroke-dasharray:4 5}
+  .button{border:1px solid ButtonText}
 }
 @media print{
   :root{font-size:12px;--bg:white}
@@ -233,7 +338,9 @@ footer b{font-weight:640;white-space:nowrap}
   figcaption{text-align:center}
   .diff pre,.diff pre span{font-size:10px;white-space:pre-wrap}
   #patch code{min-width:0}
-  .scroller{overflow:visible}
+  .scroller{overflow:visible;max-height:none!important}
+  .models:has(details[open]),#paired:has(details[open]){break-inside:auto}
+  tr{break-inside:avoid}
   table,th,td,tbody th{font-size:11px;min-width:0!important;padding:6px}
   .guard-table,.box-table table,#timings{min-width:0!important}
   .evidence details:last-child{display:none}
@@ -249,9 +356,10 @@ footer b{font-weight:640;white-space:nowrap}
       <svg width="29" height="32" viewBox="0 0 29 32" aria-hidden="true">
         <path fill="#4c44be" d="M13 1.5H27L17.5 13H28L7 31.5l5.4-13H1.6z"/>
       </svg>
-      Bolt <span class="version">5.0 alpha.1</span>
+      Bolt <span class="version">5.0 alpha.2</span>
     </div>
     <div class="actions">
+      <a class="button model-link" href="#model-heading">Model checks</a>
       <button id="save-receipt" class="button" type="button" title="Save the recorded receipt as JSON">
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M4 2h8l4 4v12H4z M12 2v5h4 M7 10h6 M7 13h6"/></svg>Receipt
       </button>
@@ -309,6 +417,33 @@ footer b{font-weight:640;white-space:nowrap}
       <p class="notes" id="scope"></p>
     </div>
   </section>
+  <section aria-labelledby="trial-heading">
+    <div class="section-title"><h2 id="trial-heading">Which links survive?</h2><p>48 recorded checks · 16 rules in each language</p></div>
+    <div class="card explorer">
+      <div class="row">
+        <p class="sub">Choose which links a filter keeps after removing B. Each choice loads an actual recorded result.</p>
+        <select id="language" aria-label="Language for the filter experiment">
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript</option>
+          <option value="typescript">TypeScript</option>
+        </select>
+      </div>
+      <div id="filters" role="group" aria-label="Links to keep">
+        <label><input type="checkbox" value="1"><b>A→C</b><small>Neither endpoint removed</small></label>
+        <label><input type="checkbox" value="2"><b>A→B</b><small>Destination removed</small></label>
+        <label><input type="checkbox" value="4"><b>B→A</b><small>Origin removed</small></label>
+        <label><input type="checkbox" value="8"><b>B→B</b><small>Both endpoints removed</small></label>
+      </div>
+      <div id="filter-result" class="row">
+        <div role="status" aria-atomic="true">
+          <b id="filter-count"></b>
+          <p id="filter-detail" class="sub"></p>
+        </div>
+        <button type="button" class="button" id="restore">Restore selected rule</button>
+      </div>
+      <p class="footnote">This experiment uses one fixed expression per rule. Changing a checkbox leaves the selected patch and receipt untouched.</p>
+    </div>
+  </section>
   <section aria-labelledby="time-heading">
     <div class="section-title"><h2 id="time-heading">Where the time went</h2><p id="first"></p></div>
     <div class="card timing">
@@ -337,7 +472,7 @@ footer b{font-weight:640;white-space:nowrap}
         <p class="note">Each run used two fresh offline Linux virtual machines. Guest worker memory is already included in the emulator. The host has no dedicated aggregate cgroup for this task. Human review time is unknown.</p>
       </details>
     </div>
-    <p class="note">The acceptance suite ran alongside other builds. Each time above describes one recorded attempt. The trials below were run separately.</p>
+    <p class="note">Each time above describes one recorded attempt on a shared host. The trials below ran separately.</p>
   </section>
   <section aria-labelledby="measure-heading">
     <div class="section-title" style="margin-top:14px"><h2 id="measure-heading">Repeated measurements</h2><p>100 trials per condition · One warm-up excluded</p></div>
@@ -351,6 +486,17 @@ footer b{font-weight:640;white-space:nowrap}
         <h3 id="paired-title"></h3>
         <p id="paired-copy" class="sub"></p>
         <details>
+          <summary>Where the repair time went</summary>
+          <p class="sub" id="guest-share"></p>
+          <div class="scroller" role="region" aria-label="Median repair time by operation" tabindex="0">
+            <table>
+              <thead><tr><th scope="col">Operation</th><th scope="col" class="num">Control p50</th><th scope="col" class="num">Control p95</th><th scope="col" class="num">Precompiled p50</th><th scope="col" class="num">Precompiled p95</th></tr></thead>
+              <tbody id="operation-summary"></tbody>
+            </table>
+          </div>
+          <p class="note">Only successful trials contribute to this breakdown. Guest intervals include creation, boot, checks, output and teardown. Time outside the spans includes process launch, journal work, waits and exit. Percentiles of individual steps do not add up to the percentile of the whole run.</p>
+        </details>
+        <details>
           <summary>Compare every pair</summary>
           <div class="legend"><span><i class="swatch base"></i>Control</span><span><i class="swatch proposal"></i>Precompiled imports</span></div>
           <div class="scroller" role="region" aria-label="Paired trial chart" tabindex="0"><svg class="plot" id="plot" role="img" viewBox="0 0 990 230"></svg></div>
@@ -361,6 +507,15 @@ footer b{font-weight:640;white-space:nowrap}
           <p class="note">The chart shows observed wall time. The comparison charges the full 120-second budget for a failed attempt. Builds and human review are excluded.</p>
         </details>
       </div>
+      <details id="memory-test">
+        <summary>Memory during one and ten simultaneous searches</summary>
+        <p class="note">Each process searched one 512 KiB line for eight overlapping literals. Samples include only moments when every process was alive. Proportional set size (PSS) divides shared pages between the processes using them.</p>
+        <div class="scroller" tabindex="0" role="region" aria-label="Controller memory measurements">
+          <table><thead><tr><th scope="col">Processes</th><th scope="col" class="num">Batches sampled</th><th scope="col" class="num">Median PSS</th><th scope="col" class="num">95th percentile</th><th scope="col" class="num">Maximum</th></tr></thead>
+          <tbody id="memory-rows"></tbody></table>
+        </div>
+        <p class="note">These are the highest observed group estimates per batch. Short peaks can escape sampling. No guest or model ran. The measurements do not cover long sessions or the entire machine.</p>
+      </details>
     </div>
     <p id="trial-note" class="note"></p>
   </section>
@@ -374,6 +529,86 @@ footer b{font-weight:640;white-space:nowrap}
         </table>
       </div>
     </div>
+  </section>
+  <section aria-labelledby="model-heading">
+    <div class="section-title"><h2 id="model-heading">TLA+ model checks</h2><p id="tools"></p></div>
+    <div class="card models">
+      <div class="model-grid">
+        <div><b id="repair-states"></b>Repair states</div>
+        <div><b id="journal-states"></b>Journal states</div>
+        <div><b id="replayed"></b>CLI traces replayed</div>
+        <div><b id="caught"></b>Broken rules caught</div>
+      </div>
+      <div class="stepper">
+        <div class="row">
+          <h3>Explore a counterexample</h3>
+          <select id="mutation" aria-label="Deliberately weakened rule">
+            <option value="accept-prepared-on-restart">Recover a receipt too early</option>
+            <option value="accept-clear-all">Accept a clear-all patch</option>
+            <option value="trust-saved-status">Skip the last freshness check</option>
+            <option value="skip-export-recheck">Skip the export check</option>
+            <option value="succeed-without-output">Report success after a timeout</option>
+            <option value="join-stalled-output">Wait on a blocked terminal</option>
+            <option value="detach-complete-output">Abandon the output thread</option>
+          </select>
+        </div>
+        <p id="counter-story" class="sub"></p>
+        <div class="range-row">
+          <button id="prev-state" type="button" class="button" aria-label="Previous model state">←</button>
+          <input id="counter-position" type="range" min="1" step="1" aria-label="Counterexample step">
+          <button id="next-state" type="button" class="button" aria-label="Next model state">→</button>
+          <span id="step-index" class="mono"></span>
+        </div>
+        <div class="snapshot" role="status" aria-atomic="true">
+          <h3 id="step-title"></h3>
+          <p id="step-details" class="sub"></p>
+        </div>
+        <p class="sub" role="status" id="reader-note"></p>
+        <details>
+          <summary>Raw model state</summary>
+          <pre tabindex="0" aria-label="Model state in JSON" id="model-json"></pre>
+        </details>
+        <details id="decisions" hidden>
+          <summary>Which outcome takes priority?</summary>
+          <p id="comparison" class="sub"></p>
+          <div class="row">
+            <label for="case-choice"><b>Evidence at the final check</b></label>
+            <select id="case-choice">
+              <option value="correct">All 44 checks passed</option>
+              <option value="clearAll">Valid links were deleted</option>
+              <option value="mutatedInput">Original map changed</option>
+              <option value="oldRevision">Result for a different patch</option>
+              <option value="truncated">Last test result missing</option>
+              <option value="pending">Guest exit unconfirmed</option>
+            </select>
+          </div>
+          <fieldset id="signals">
+            <legend class="visually-hidden">Other events before the receipt was prepared</legend>
+            <label><input type="checkbox" value="cancelled">User cancelled</label>
+            <label><input type="checkbox" value="exhausted">Time ran out</label>
+            <label><input type="checkbox" value="revoked">Approval revoked</label>
+            <label><input type="checkbox" value="stale">Source changed</label>
+          </fieldset>
+          <div class="snapshot" role="status" aria-atomic="true">
+            <h3 id="decision-status"></h3>
+            <p id="decision-why" class="sub"></p>
+            <p id="decision-labels" class="mono"></p>
+          </div>
+          <p id="decision-note" class="sub"></p>
+        </details>
+        <details>
+          <summary>Compare with 26 recorded recovery tests</summary>
+          <p class="sub">The Linux CLI read copies of a successful task journal. It refused to export from all 25 incomplete or damaged copies. Only the intact copy returned exit 0.</p>
+          <div class="scroller" tabindex="0" role="region" id="recovery-scroll" aria-label="Recorded recovery tests">
+            <table>
+              <thead><tr><th>Last record tested</th><th>Condition</th><th>Review exit</th><th>Export exit</th><th>Pending action named</th></tr></thead>
+              <tbody id="recovery-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </div>
+    <p class="note">Each counterexample comes from a deliberately weakened model. The original finite models passed the configured checks. This evidence does not prove correctness of the Rust program, guest, filesystem or host.</p>
   </section>
   <section aria-labelledby="audit-heading">
     <div class="section-title"><h2 id="audit-heading">Evidence details</h2><p>Historical record · No live files checked here</p></div>
@@ -485,7 +720,7 @@ function timing(run){
     addRow("spans",[paths[s.operation]||s.operation,[duration(s.start_us),"num"],[duration(s.decision_gap_us),"num"],
                     [duration(s.finish_us-s.start_us),"num"],s.outcome]);
   }
-  say("clock-note","Gaps are measured from the preceding blocking input. The receipt was ready at "+duration(r.elapsed_us)+
+  say("clock-note","Gaps are measured from the preceding blocking input. The delivery decision began at "+duration(r.elapsed_us)+
     ". Durable readback finished at "+duration(delivery)+". The parent clock measured "+duration(wall)+
     " including launch and exit. Other time covers the rest of the process.");
 }
@@ -499,14 +734,16 @@ function show(run){
   say("status-icon",ok?"✓":"×");$("verdict").classList.toggle("bad",!ok);
   say("contract-label",r.contract.id+"  ·  "+langName);
   draw("input",r.before.witness.previous);draw("before",r.before.witness.output);draw("after",after.witness.output);
-  say("outcome",ok?"Only the valid link remains":"The valid link is missing");
-  $("outcome").className=ok?"good":"bad";
+  const subtle=run.key==="both-removed";
+  say("outcome",ok?"Only the valid link remains":subtle?"The reported example passes":"The valid link is missing");
+  $("outcome").className=ok||subtle?"good":"bad";
   metric("checks",after.passed+" / "+after.inventory,after.skips+" skipped");
   $("checks").className=ok?"good":"bad";
   metric("wall",duration(run.wall),"of "+r.limits.seconds+" s");
   metric("spend","$"+(r.usage.amount_microusd/1e6).toFixed(2),r.usage.model_calls?"1 fake call":"0 calls");
   metric("review",r.review.decision==="pending"?"Pending":r.review.decision,"");
   say("banner",ok?"The original map stayed intact in all 44 cases. Removing nothing kept all three links. The checkout was untouched.":
+    subtle?"Case 5 caught a stale B→B link. Removing B should leave A→A twice. This patch also kept B→B. In total, "+after.failed+" checks failed.":
     "Clearing all links lost A→C. With no lanes removed, it returned an empty map. "+after.failed+" required checks failed.");
   $("banner").classList.toggle("bad",!ok);
   say("attribution",r.route==="agent"?"One local, deterministic model decision":r.route==="recipe"?"Registered recipe · No model calls":"External unified diff · No model calls");
@@ -518,8 +755,10 @@ function show(run){
     $("lines").append(node("span",line,cls));
   });
   say("scope",ok?"The new filter checks both endpoints of each link. It preserves the order and number of surviving links.":
+      subtle?"The second clause keeps a link when both endpoints were removed. The original example has no such link, so that example alone misses the defect.":
       "An empty list satisfies a weak check that only asks whether B disappeared. Requiring A→C to survive catches the error.");
   $("save-patch").hidden=!ok;
+  setExample();
   timing(run);
   $("obligations").replaceChildren(...r.obligations.map(o=>node("li",o.criterion+" · "+o.state)));
   $("ids").replaceChildren();
@@ -541,7 +780,13 @@ function benchmarks(){
   const trials=report.trials,host=trials.ask.hardware;
   bench("Local readiness · doctor",trials.doctor.summary.release);
   bench("One literal · ask",trials.ask.summary.release);
-  say("trial-note",host.cpu+" · Linux "+host.kernel+". Each sample includes CLI launch and exit. The read case searches a single 96-byte Python file. Each trial starts a new process with fresh private state. Host caches were uncontrolled.");
+  bench("Static filter · preview",trials.preview.summary.release);
+  say("trial-note",host.cpu+" · Linux "+host.kernel+". Each sample includes CLI launch and exit. The read case searches a single 96-byte Python file. Each trial starts a new process. Repairs use two fresh guests. Host caches were uncontrolled.");
+  for(const width of [1,10]){
+    const m=report.memory[width];
+    addRow("memory-rows",[width,[m.sampled_batches+" / "+m.batches,"num"],[mib(m.pss_p50_kib),"num"],
+      [mib(m.pss_p95_kib),"num"],[mib(m.pss_max_kib),"num"]]);
+  }
   const paired=trials["release-paired"];
   if(!paired)return;
   const summary=paired.summary;
@@ -553,6 +798,19 @@ function benchmarks(){
   say("paired-copy","Precompiling the trusted driver’s dependencies "+(diff>=0?"reduced":"increased")+" mean time loss by "+
       Math.abs(diff).toFixed(1)+"% and finished with lower time loss in "+paired.wins+" of "+paired.pairs.length+
       " pairs. The order was randomized. This single synthetic task cannot establish a cross-project improvement. The release keeps the control image.");
+  const share=summary.control.guest_share;
+  say("guest-share",share==null?"Control timing unavailable.":
+    "The two guest checks accounted for "+(100*share).toFixed(2)+"% of process time on average with the control image.");
+  for(const [key,label] of [["setup","Setup"],["isolation","Check isolation"],["baseline","Baseline guest"],
+       ["model_decision","Local fake decision"],["seal","Seal patch"],["candidate","Candidate guest"],
+       ["acceptance","Acceptance"],["outside","Outside recorded spans"]]){
+    const cols=[label];
+    for(const arm of ["control","bytecode"]){
+      const stats=summary[arm].operations[key];
+      cols.push([duration(stats.p50_us),"num"],[duration(stats.p95_us),"num"]);
+    }
+    addRow("operation-summary",cols);
+  }
   const plot=$("plot"),data=paired.pairs;
   plot.setAttribute("aria-label","Repair time in seconds for every pair. Values appear in the following table.");
   const ceiling=10*Math.ceil(Math.max(...data.flatMap(p=>[p.bytecode.wall,p.control.wall]))/1e7);
@@ -574,6 +832,153 @@ function benchmarks(){
   data.forEach((p,i)=>addRow("raw-pairs",[i+1,[duration(p.control.wall),"num"],[duration(p.bytecode.wall),"num"],
     p.bytecode.qualified&&p.control.qualified?"Both passed":!p.bytecode.qualified&&!p.control.qualified?"Neither passed":p.control.qualified?"Control only":"Precompiled only"]));
 }
+const boxes=Array.from(document.querySelectorAll("#filters input"));
+const selectedMask=()=>selected.key==="both-removed"?9:selected.key==="clear-all"?0:1;
+function setExample(){
+  const mask=selectedMask();
+  boxes.forEach(b=>{b.checked=Boolean(mask&Number(b.value))});
+  $("language").value=selected.receipt.environment.language;
+  filterResult();
+}
+function filterResult(){
+  const language=$("language").value;
+  const mask=boxes.reduce((v,b)=>v|(b.checked?Number(b.value):0),0);
+  const row=report.formal.rows.find(r=>r.language===language&&r.mask===mask);
+  const answer=[["A→B",2],["A→C",1],["B→A",4]].filter(([,bit])=>mask&bit).map(([edge])=>edge).join(", ");
+  const good=row.verdict==="verified";
+  say("filter-count",lang[language]+" · "+row.passed+" / 44 passed");
+  $("filter-count").className=good?"good":"bad";
+  say("filter-detail",good?"A→C survived. All links touching B were removed, including B→B.":
+    row.first===5?"The main example passes. Case 5 keeps B→B even though B was removed.":
+    "Case 0 expected A→C. The filter returned "+(answer||"no links")+".");
+  $("restore").disabled=mask===selectedMask()&&language===selected.receipt.environment.language;
+}
+for(const b of boxes)b.addEventListener("change",filterResult);
+$("restore").addEventListener("click",setExample);
+$("language").addEventListener("change",filterResult);
+
+const counterText={
+  "accept-prepared-on-restart":["The weakened reader accepts a prepared receipt after a crash. Bolt requires a separate delivery decision after rechecking cancellation, time and source freshness.",
+    "Recovery reported success before delivery was recorded."],
+  "accept-clear-all":["A weakened checker overlooks the surviving A→C link. The complete contract requires it to be present in the result.",
+    "A patch that loses A→C received a positive verdict."],
+  "trust-saved-status":["A stop arrives after the receipt is prepared. The weakened controller relies on its earlier decision instead of rechecking before delivery.",
+    "The saved verdict was no longer current at delivery."],
+  "skip-export-recheck":["An initially valid result loses its eligibility during review. A weakened export check still lets the patch leave private storage.",
+    "The export proceeded after the result lost eligibility."],
+  "succeed-without-output":["The result is ready, but the terminal has yet to confirm delivery. The weakened rule treats a timeout as success.",
+    "The caller saw success without a delivery confirmation."],
+  "join-stalled-output":["A terminal stops reading before the last write has finished. Waiting for the writer at shutdown could leave the command stuck.",
+    "Shutdown tried to join the writer with bytes still pending."],
+  "detach-complete-output":["The writer has finished flushing every frame. A weakened shutdown skips joining the thread even on a clean exit.",
+    "Successful shutdown left a thread unaccounted for."]
+};
+const phases={ready:"Request selected",baseline:"Baseline dispatched",edit:"Failure reproduced",sealed:"Private change sealed",
+  candidate:"Candidate dispatched",decide:"Evidence received",saved:"Receipt prepared",review:"Verdict delivered",exported:"Patch exported"};
+const journal=["No records yet","Task started","Baseline intent saved","Baseline settled","Private patch sealed",
+  "Candidate intent saved","Candidate settled","Receipt prepared","Delivery saved"];
+function stateName(state,old){
+  if(state.planWritten!=null){
+    if(state.pc==="plan")return state.planWritten?"Plan written":"Plan queued";
+    if(state.pc==="flush")return state.written?"Result written":"Result awaiting delivery";
+    return {running:"Plan acknowledged",publish:"Ready to send the result",release:"Closing output",closed:"Command ended"}[state.pc];
+  }
+  if(state.disk!=null){
+    if(state.pc==="restart")return "Controller crashed";
+    if(state.pc==="recovered")return "Recovery completed";
+    if(state.pc==="running")return state.sends===1?"Baseline dispatched":"Candidate dispatched";
+    if(old&&state.acks>old.acks)return state.acks===1?"Baseline acknowledged":"Candidate acknowledged";
+    return journal[state.disk];
+  }
+  if(old&&state.stops.length>old.stops.length){
+    const names={stale:"Working revision changed",cancelled:"Task cancelled",exhausted:"Budget exhausted",revoked:"Authority revoked"};
+    return names[state.stops.find(s=>!old.stops.includes(s))];
+  }
+  return phases[state.pc]||state.pc;
+}
+function renderState(){
+  const key=$("mutation").value;
+  const item=report.formal.examples[key],states=item.states;
+  const slider=$("counter-position"),i=Number(slider.value)-1,last=i===states.length-1;
+  const s=states[i],title=stateName(s,states[i-1]);
+  $("prev-state").disabled=i===0;
+  $("next-state").disabled=last;
+  say("step-index",(i+1)+" / "+states.length);
+  slider.setAttribute("aria-valuetext","Step "+(i+1)+" of "+states.length+". "+title);
+  $("step-title").parentElement.classList.toggle("invalid",last);
+  say("step-title",last?"Weakened model violated "+item.invariant:title);
+  const patch={none:"no change",correct:"correct filter",clearAll:"clear every link",bothRemoved:"keep B→B"};
+  const text=s.planWritten!=null?
+    ((s.plan?1:0)+s.progress+s.terminal)+" KiB pending · "+(s.acknowledged?"delivery confirmed":"delivery unconfirmed")+
+    " · "+(s.joined?"writer joined":s.pc==="closed"?"writer detached":"writer active"):
+    s.disk!=null?s.disk+" / 8 durable records · "+s.sends+(s.sends===1?" dispatch":" dispatches")+" · "+s.acks+(s.acks===1?" acknowledgment":" acknowledgments"):
+    s.guests+(s.guests===1?" guest run":" guest runs")+" · "+patch[s.change]+" · "+(s.stops.length?"interruption ("+s.stops.join(", ")+")":"no interruption");
+  say("step-details",last?counterText[key][1]+" "+text:text);
+  const observed=report.formal.recovery.find(r=>r.frame===s.disk&&r.fault==="prefix");
+  $("reader-note").hidden=!observed;
+  say("reader-note",observed?"Recorded CLI test · With only "+s.disk+(s.disk===1?" record":" records")+
+    ", review and export both returned exit "+observed.review+"."+
+    (observed.identified?" Bolt named the pending "+(s.disk===2?"baseline":"candidate")+" check.":""):"");
+  say("model-json",JSON.stringify(s,null,2));
+}
+function selectTrace(){
+  const key=$("mutation").value,states=report.formal.examples[key].states,slider=$("counter-position");
+  say("counter-story",counterText[key][0]);
+  slider.max=String(states.length);slider.value=slider.max;
+  renderState();
+}
+function compareDecisions(data){
+  const explanation={
+    verified:["Verified","The complete observations support the repair. A person still decides whether to use the patch."],
+    unresolved:["Recovery required","Bolt cannot confirm that the guest stopped. It must reconcile that action before a retry."],
+    cancelled:["Cancelled","The user stopped the task. No new work may start."],
+    failed:["Required check failed","A specific check contradicted the proposed repair. Its failure remains part of the result."],
+    blocked:["Blocked","The task lost permission. It cannot proceed without a new authorization."],
+    exhausted:["Budget exhausted","The task exceeded its time limit."],
+    partial:["Incomplete evidence","A required test result is missing. Bolt cannot certify the patch."],
+    stale:["Stale evidence","The original source or the checked revision no longer matches."]
+  };
+  const signals=Array.from(document.querySelectorAll("#signals input"));
+  const input=$("case-choice"),summary=data.summary;
+  $("decisions").hidden=false;
+  say("comparison","The Rust test and TLA+ agreed on the exit code in "+summary.comparisons.toLocaleString("en-US")+
+    " comparisons. Try any of 96 recorded combinations below. Each includes all selected events before the receipt was prepared.");
+  const detail=summary.label_differences>0
+    ? "In "+summary.label_differences+" comparisons with both stale and incomplete evidence, the primary label differed. Both conditions were retained and both return exit 5. "
+    : "";
+  say("decision-note",detail+"These comparisons use synthetic observations and the Rust receipt logic. The browser never starts a guest.");
+  function select(){
+    const mask=signals.reduce((n,box)=>box.checked?n+(1<<data.signals.indexOf(box.value)):n,0);
+    const row=data.choices[input.value][mask];
+    const [title,reason]=explanation[row.status];
+    say("decision-status",title+" · Exit "+row.exit);
+    say("decision-why",reason);
+    const extra=Array.from(new Set(row.reasons)).filter(r=>r!==row.status);
+    say("decision-labels","TLA+ "+row.model+" · Rust "+row.status+
+      (extra.length?" · Also recorded "+extra.join(", "):""));
+  }
+  for(const box of [input,...signals])box.addEventListener("change",select);
+  select();
+}
+function modelChecks(){
+  const f=report.formal;
+  say("tools",Object.keys(f.models).length+" models · tla-ts "+f.tools["tla-ts"]+" · TLC "+f.tools.tlc);
+  say("repair-states",f.models.BoltRepair.distinct.toLocaleString("en-US"));
+  say("journal-states",f.models.BoltJournal.distinct);
+  say("replayed",f.cases);
+  say("caught",f.controls+" / "+f.controls);
+  if(f.decisions)compareDecisions(f.decisions);
+  const labels={prefix:"Stopped here",torn:"Last byte missing",checksum:"Checksum changed",duplicate:"Duplicated",inconsistent:"Invalid timing",intact:"Intact"};
+  for(const r of f.recovery){
+    addRow("recovery-rows",[r.frame+" · "+journal[r.frame],labels[r.fault],r.review,r.export,
+      r.identified===2?"Baseline":r.identified===5?"Candidate":"—"]);
+  }
+  $("mutation").addEventListener("change",selectTrace);
+  $("counter-position").addEventListener("input",renderState);
+  $("prev-state").addEventListener("click",()=>{$("counter-position").stepDown();renderState()});
+  $("next-state").addEventListener("click",()=>{$("counter-position").stepUp();renderState()});
+  selectTrace();
+}
 function save(name,data,type){
   const link=node("a"),url=URL.createObjectURL(new Blob([data],{type}));
   link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
@@ -585,12 +990,13 @@ for(const run of report.runs){
   const label=node("label"),button=node("input","","visually-hidden");
   button.type="radio";button.name="patch";button.value=run.key;button.checked=run===selected;
   button.addEventListener("change",()=>{if(button.checked)show(run)});
-  if(run.key==="clear-all")label.className="reject";
+  if(run.receipt.status==="failed")label.className="reject";
   label.append(button,node("span",run.label));$("attempts").append(label);
 }
 for(const g of report.guards){
   addRow("guards",[g.label,[g.status,g.status==="verified"?"result good":"result"],[g.code,"num"],g.detail]);
 }
+modelChecks();
 show(selected);
 benchmarks();
 </script>

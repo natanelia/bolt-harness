@@ -1,9 +1,12 @@
 {
-  "binary_sha256": "8ee068d03c4adbd5bfaa67a8dd8bc9ebeb40a0c062367e23a37fb546092e39a1",
+  "binary_sha256": "248c1687c2b768576251d5da571c3caf1f4ce44d5303aa34e1e2a8ec58dad85c",
   "checks": [
     "shared frozen checker",
     "same witness across three routes",
     "different external expression",
+    "static preview predicted the surviving self-link",
+    "changed patch denied before dispatch",
+    "regression rejected despite correct report and boundary",
     "preserved source, staged and untracked sentinels",
     "cancelled and reconciled",
     "torn final frame blocked",
@@ -23,307 +26,357 @@
   },
   "human_review": "pending",
   "human_review_ms": null,
-  "review_commands_us": 16375,
+  "review_commands_us": 9295,
   "rows": [
     {
       "agent_calls": 0,
       "exit": 2,
-      "external_us": 37063,
+      "external_us": 9161,
       "first_eligible_us": null,
       "guest_attempts": 0,
       "longest_operation": {
-        "elapsed_us": 10837,
+        "elapsed_us": 2449,
         "operation": "setup"
       },
       "name": "changed-test",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 487967580",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.53466796875,
-          2.3515625,
-          2.39892578125
+          1.88720703125,
+          2.712890625,
+          2.46630859375
         ],
-        "memory_current": "10230976512",
+        "memory_current": "9229377536",
         "memory_pressure": null
       },
       "status": "blocked",
-      "task": "40c4389271c660d4a73a406d2cde2ef2"
+      "task": "c986f9d733c261a7bc06c7e08aa9c687"
+    },
+    {
+      "agent_calls": 0,
+      "exit": 5,
+      "external_us": 16446,
+      "first_eligible_us": null,
+      "guest_attempts": 0,
+      "longest_operation": {
+        "elapsed_us": 7355,
+        "operation": "setup"
+      },
+      "name": "changed-patch",
+      "pressure": {
+        "cpu_pressure": null,
+        "cpu_throttled": "throttled_usec 546476437",
+        "load": [
+          1.88720703125,
+          2.712890625,
+          2.46630859375
+        ],
+        "memory_current": "9229635584",
+        "memory_pressure": null
+      },
+      "status": "stale",
+      "task": "2aa2cce7958f9d8119cac0c45ac3c630"
     },
     {
       "agent_calls": 0,
       "exit": 3,
-      "external_us": 9594,
+      "external_us": 11036,
       "first_eligible_us": null,
       "guest_attempts": 0,
       "longest_operation": {
-        "elapsed_us": 2964,
+        "elapsed_us": 4012,
         "operation": "setup"
       },
       "name": "memory",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 487967580",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.53466796875,
-          2.3515625,
-          2.39892578125
+          1.88720703125,
+          2.712890625,
+          2.46630859375
         ],
-        "memory_current": "10236108800",
+        "memory_current": "9229545472",
         "memory_pressure": null
       },
       "status": "exhausted",
-      "task": "a4a0204a58a116dfcb5666a9fb05f5e2"
+      "task": "1ef1bed43464e7ea65476e1c9c5e2421"
     },
     {
       "agent_calls": 0,
       "exit": 3,
-      "external_us": 11177,
+      "external_us": 7369,
       "first_eligible_us": null,
       "guest_attempts": 0,
       "longest_operation": {
-        "elapsed_us": 3244,
+        "elapsed_us": 1344,
         "operation": "setup"
       },
       "name": "timeout",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 487967580",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.53466796875,
-          2.3515625,
-          2.39892578125
+          1.88720703125,
+          2.712890625,
+          2.46630859375
         ],
-        "memory_current": "10238902272",
+        "memory_current": "9229672448",
         "memory_pressure": null
       },
       "status": "exhausted",
-      "task": "b613cd22f91992f3d508c24d64c54a37"
+      "task": "b3acd101c92a1835921a71b7d2b46249"
     },
     {
       "agent_calls": 0,
       "exit": 130,
-      "external_us": 4951743,
+      "external_us": 3260580,
       "first_eligible_us": null,
       "guest_attempts": 1,
       "longest_operation": {
-        "elapsed_us": 4503817,
+        "elapsed_us": 2700877,
         "operation": "baseline"
       },
       "name": "cancelled",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 487967580",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.53466796875,
-          2.3515625,
-          2.39892578125
+          1.88720703125,
+          2.712890625,
+          2.46630859375
         ],
-        "memory_current": "10241699840",
+        "memory_current": "9229828096",
         "memory_pressure": null
       },
       "status": "cancelled",
-      "task": "7f6232d44325f9257b9b278e03d4be27"
+      "task": "ee91fba71aee6c06c1297f6d00ee45ef"
     },
     {
       "agent_calls": 0,
       "exit": 0,
-      "external_us": 50896764,
-      "first_eligible_us": 50882882,
+      "external_us": 26104897,
+      "first_eligible_us": 26092006,
       "guest_attempts": 2,
       "longest_operation": {
-        "elapsed_us": 27984881,
-        "operation": "baseline"
+        "elapsed_us": 13364826,
+        "operation": "candidate"
       },
       "name": "python-recipe",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 487967580",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.892578125,
-          2.42919921875,
-          2.423828125
+          1.88720703125,
+          2.712890625,
+          2.46630859375
         ],
-        "memory_current": "10115436544",
+        "memory_current": "9236348928",
         "memory_pressure": null
       },
       "status": "verified",
-      "task": "4b2f590a553790edba279ce772da061b"
+      "task": "19c95ccf5529d45119917a095a99d85c"
     },
     {
       "agent_calls": 1,
       "exit": 0,
-      "external_us": 47276152,
-      "first_eligible_us": 47259757,
+      "external_us": 26060151,
+      "first_eligible_us": 26042970,
       "guest_attempts": 2,
       "longest_operation": {
-        "elapsed_us": 24520145,
+        "elapsed_us": 13113839,
         "operation": "candidate"
       },
       "name": "python-agent",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 490081043",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          3.35693359375,
-          2.6708984375,
-          2.509765625
+          2.046875,
+          2.662109375,
+          2.4560546875
         ],
-        "memory_current": "10051653632",
+        "memory_current": "9207816192",
         "memory_pressure": null
       },
       "status": "verified",
-      "task": "0de7a125bc649b313647153d28c10e13"
+      "task": "ee5bdb402c2a82219666854838796bb3"
     },
     {
       "agent_calls": 0,
       "exit": 0,
-      "external_us": 43838859,
-      "first_eligible_us": 43823348,
+      "external_us": 30187340,
+      "first_eligible_us": 30171308,
       "guest_attempts": 2,
       "longest_operation": {
-        "elapsed_us": 23079989,
+        "elapsed_us": 15160781,
         "operation": "candidate"
       },
       "name": "python-external",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 490175579",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          3.21533203125,
-          2.72119140625,
-          2.53515625
+          1.82568359375,
+          2.5595703125,
+          2.42724609375
         ],
-        "memory_current": "10174226432",
+        "memory_current": "9183346688",
         "memory_pressure": null
       },
       "status": "verified",
-      "task": "35b739a30cb25c3b9c834bb19e1aa738"
+      "task": "48f74e99874c47d8e6720fd2b1e23957"
     },
     {
       "agent_calls": 0,
       "exit": 1,
-      "external_us": 51001913,
+      "external_us": 26019953,
       "first_eligible_us": null,
       "guest_attempts": 2,
       "longest_operation": {
-        "elapsed_us": 28492298,
-        "operation": "candidate"
+        "elapsed_us": 13519965,
+        "operation": "baseline"
       },
       "name": "clear-all",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 490194227",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.65771484375,
-          2.6484375,
-          2.5205078125
+          1.56689453125,
+          2.42431640625,
+          2.3857421875
         ],
-        "memory_current": "10062893056",
+        "memory_current": "9116749824",
         "memory_pressure": null
       },
       "status": "failed",
-      "task": "d0627f22f6d71c761826c8a365beaec5"
+      "task": "525966a507c02bbdecb62132ba57d40b"
+    },
+    {
+      "agent_calls": 0,
+      "exit": 1,
+      "external_us": 24862804,
+      "first_eligible_us": null,
+      "guest_attempts": 2,
+      "longest_operation": {
+        "elapsed_us": 12891990,
+        "operation": "baseline"
+      },
+      "name": "both-removed",
+      "pressure": {
+        "cpu_pressure": null,
+        "cpu_throttled": "throttled_usec 546476437",
+        "load": [
+          1.44677734375,
+          2.3251953125,
+          2.35302734375
+        ],
+        "memory_current": "9027899392",
+        "memory_pressure": null
+      },
+      "status": "failed",
+      "task": "953412755141980afff7a50005523952"
     },
     {
       "agent_calls": 0,
       "exit": 0,
-      "external_us": 50513677,
-      "first_eligible_us": 50495900,
+      "external_us": 24527853,
+      "first_eligible_us": 24517908,
       "guest_attempts": 2,
       "longest_operation": {
-        "elapsed_us": 27415832,
+        "elapsed_us": 12821216,
         "operation": "baseline"
       },
       "name": "javascript-recipe",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 490206415",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.81689453125,
-          2.71337890625,
-          2.55078125
+          1.3740234375,
+          2.23388671875,
+          2.32177734375
         ],
-        "memory_current": "10042966016",
+        "memory_current": "9027977216",
         "memory_pressure": null
       },
       "status": "verified",
-      "task": "0890cfd691c664922d3e0d6df2611cc0"
+      "task": "f09cc5f5616d719dfc23b40d1e5b4326"
     },
     {
       "agent_calls": 0,
       "exit": 0,
-      "external_us": 48201849,
-      "first_eligible_us": 48188703,
+      "external_us": 33881382,
+      "first_eligible_us": 33870921,
       "guest_attempts": 2,
       "longest_operation": {
-        "elapsed_us": 25934806,
-        "operation": "baseline"
+        "elapsed_us": 16992275,
+        "operation": "candidate"
       },
       "name": "typescript-external",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 490224975",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.76708984375,
-          2.69970703125,
-          2.5546875
+          1.31396484375,
+          2.14990234375,
+          2.29052734375
         ],
-        "memory_current": "9936531456",
+        "memory_current": "9028804608",
         "memory_pressure": null
       },
       "status": "verified",
-      "task": "ae3cd75546e11ffe1371aefa4c07dade"
+      "task": "dfa7be6876398e9d58e96215bebfb9e6"
     },
     {
       "agent_calls": 0,
       "exit": 0,
-      "external_us": 35115794,
-      "first_eligible_us": 35075379,
+      "external_us": 25388140,
+      "first_eligible_us": 25371373,
       "guest_attempts": 2,
       "longest_operation": {
-        "elapsed_us": 18423624,
+        "elapsed_us": 12932575,
         "operation": "baseline"
       },
       "name": "recheck-export",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 490224975",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          2.06591796875,
-          2.5390625,
-          2.5078125
+          1.173828125,
+          2.02099609375,
+          2.2412109375
         ],
-        "memory_current": "9703444480",
+        "memory_current": "9028497408",
         "memory_pressure": null
       },
       "status": "verified",
-      "task": "1f1ab4f42ca21dea2e143c0255f9c2bb"
+      "task": "c8170a2bd7122300c700dc66e3dfb11e"
     },
     {
       "agent_calls": 0,
       "exit": 5,
-      "external_us": 18788266,
+      "external_us": 13436537,
       "first_eligible_us": null,
       "guest_attempts": 1,
       "longest_operation": {
-        "elapsed_us": 18491222,
+        "elapsed_us": 13186254,
         "operation": "baseline"
       },
       "name": "changed-during-run",
       "pressure": {
         "cpu_pressure": null,
-        "cpu_throttled": "throttled_usec 490363694",
+        "cpu_throttled": "throttled_usec 546476437",
         "load": [
-          1.8984375,
-          2.44580078125,
-          2.47705078125
+          1.17578125,
+          1.95361328125,
+          2.21240234375
         ],
-        "memory_current": "9592168448",
+        "memory_current": "8996704256",
         "memory_pressure": null
       },
       "status": "stale",
-      "task": "8e56240caf3d91305fd4496a3e3a4504"
+      "task": "a15ca92effe2abce728cd44dc9c351b6"
     }
   ],
   "schema": "bolt.gate-a/1",
