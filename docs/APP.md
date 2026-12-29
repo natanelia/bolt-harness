@@ -14,7 +14,12 @@ Bolt is a coding agent for your terminal. It can trace a bug, edit your code and
 
 ## Work in your project
 
-Open a terminal in your project and start the extracted executable using its full path. Use `/login` to sign in with ChatGPT. You need an eligible account and an available quota. No Codex CLI is required.
+Open a terminal in your project and start the extracted executable using its full path. Type `/login` and choose your provider.
+
+- **ChatGPT** opens your browser. You need an eligible plan with quota. Bolt connects directly.
+- **Amazon Bedrock** lets you choose an existing AWS profile. You can also type `/login bedrock` directly. Bolt reads the region from your AWS config when available. For SSO or an assumed role, use AWS CLI v2. To use a Bedrock API key, paste it only at the hidden prompt. Pick a model and confirm AWS charges. AWS bills your model calls without a hard dollar cap.
+
+Use `/login status` to check the current selection locally. While connected to Bedrock, `/logout` disconnects Bolt and leaves your AWS files unchanged.
 
 Try asking “Where is the delivery fee calculated? Show me the line.” Then ask for a change in the same chat.
 
@@ -62,7 +67,7 @@ From the extracted app directory, run `./bh --bare doctor --live`. If the matchi
 1. Compare the archive with its checksum.
 
    ```sh
-   guest=Bolt-5.0.0-alpha.12-preview-linux-guest.tar.gz
+   guest=Bolt-5.0.0-alpha.13-preview-linux-guest.tar.gz
    (cd .. && grep -F "  $guest" SHA256SUMS && sha256sum "$guest")
    ```
 

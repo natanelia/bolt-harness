@@ -38,9 +38,13 @@ Try `/statusline cache-share cache-hits cache-coverage new-input cache-writes` f
 
 ## Connect ChatGPT
 
-In a ChatGPT session, type `/login status` to check the saved sign-in locally. If you’re signed out, type `/login`, check the profile name and type the confirmation code shown by Bolt. Finish sign-in in your desktop browser. Enter your ChatGPT password only there. Bolt may ask for a separate local passphrase.
+In a ChatGPT session, type `/login status` to check the saved sign-in locally. If you’re signed out, type `/login chatgpt`, check the profile name and type the confirmation code shown by Bolt. Finish sign-in in your desktop browser. Enter your ChatGPT password only there. Bolt may ask for a separate local passphrase.
 
 Sign-in sends no project code and makes no model request. A saved login doesn’t guarantee model access. Tasks can use subscription quota or credits. Bolt connects directly to ChatGPT without the Codex CLI. [Account and browser help](CHATGPT.md)
+
+## Connect Amazon Bedrock
+
+Enter `/login bedrock` and choose your AWS profile. Confirm the region, model and AWS charges. SSO and assumed roles use AWS CLI v2. You can also enter a key at a hidden prompt. Check the active choice with `/login status`. [Setup, billing and troubleshooting](BEDROCK_START.md)
 
 ## Try the checkout example
 
@@ -72,7 +76,7 @@ A normal project request starts with a shortlist of up to 24 approved files and 
 
 ## Project permissions
 
-[See all four choices and the file picker](../evidence/alpha12/access/README.md). Connect a model first. With the default ChatGPT route, use `/login` in a new installation and then `/permissions`. The choice applies to the selected provider.
+[See all four choices and the file picker](../evidence/alpha12/access/README.md). Connect a model first. Use `/login` to choose ChatGPT or Bedrock, then `/permissions`. The choice applies to the selected provider.
 
 Check the folder and model when Bolt asks **Trust this project?** Choose a letter and press Enter. Type `/permissions` to change access or `/untrust` to remove the saved decision. The default bottom bar shows your selection. Change permissions between messages to keep the chat, sign-in and usage totals. This sends no model request. Provider cache reuse is never guaranteed.
 
@@ -163,9 +167,9 @@ Direct installation uses file exchange on Linux and macOS. Only Linux x86-64 has
 
 ### Scope and limits
 
-With Read only or Trusted, ordinary ChatGPT and local chat select supported source across the project. There is no 64-file cutoff for this path. The current implementation captures complete working bytes for comparison and isolated checks. It has a 16 MiB aggregate snapshot budget and a 128 KiB individual file limit. Directory traversal, provider input and journal size have independent limits. Unsupported files, nested repositories, sensitive paths and link aliases remain restricted. A large project can still require a narrower selection.
+With Read only or Trusted, ordinary ChatGPT, Bedrock and local chat select supported source across the project. There is no 64-file cutoff for this path. The current implementation captures complete working bytes for comparison and isolated checks. It has a 16 MiB aggregate snapshot budget and a 128 KiB individual file limit. Directory traversal, provider input and journal size have independent limits. Unsupported files, nested repositories, sensitive paths and link aliases remain restricted. A large project can still require a narrower selection.
 
-The detailed per-request path remains available with `--bare`. No-history requests, metered Bedrock, the external Codex adapter and a launcher-selected MCP connection also keep the detailed flow. Explicit CLI selections retain the smaller snapshot limits.
+The detailed per-request path remains available with `--bare`. No-history requests, Bedrock with a planning budget, the external Codex adapter and a launcher-selected MCP connection also keep the detailed flow. Explicit CLI selections retain the smaller snapshot limits.
 
 ### Check the result
 

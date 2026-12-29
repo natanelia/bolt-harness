@@ -1,10 +1,12 @@
 # Shared local estimates for Bedrock
 
+For an ordinary conversation, [choose a profile in chat](BEDROCK_START.md). To pin a priced route, supply `--aws-profile NAME` or an environment bearer key.
+
 Use `--bedrock-budget /private/rates.json` together with `--provider bedrock --allow-metered --region REGION --model MODEL`. The sheet must be outside the source tree. The normal Bedrock route still requires explicit metered consent. **This controls estimated spend only.** Strict invoice ceilings remain unavailable. No rates are downloaded, and no authority comes from the project.
 
 This synthetic example uses invented prices and an illustrative validity period. Replace each field with reviewed terms before use. Times are UTC milliseconds since the Unix epoch. Use a unique, random 32-character lowercase hexadecimal budget ID. The account label is supplied by the operator. Bolt cannot independently identify the AWS principal behind the credential.
 
-On `--from` and `--fork`, Bolt compares the session key with the parent task's private credential tag and the new selection. A per-task HMAC over the random task ID prevents using the tag as a stable account identifier. The tag stays out of the model context, budget sheet, public receipt and exported patch. Keep the private state directory protected. A tag allows testing a guessed key offline. Use a high-entropy AWS-issued key. A changed key requires a new task, even after rotation on the same account. A budget ID groups estimates across fresh tasks and does not authenticate them.
+On `--from` and `--fork`, Bolt compares the selected credential identity with the parent task's private credential tag and the new selection. A per-task HMAC over the random task ID prevents using the tag as a stable account identifier. The tag stays out of the model context, budget sheet, public receipt and exported patch. Keep the private state directory protected. A tag allows testing a guessed key offline. Use a high-entropy AWS-issued key. A changed key requires a new task, even after rotation on the same account. A budget ID groups estimates across fresh tasks and does not authenticate them.
 
 ```json
 {

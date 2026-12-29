@@ -32,7 +32,7 @@ Start Bolt in a project folder using the full path to the executable. To try the
 
 **Before sending a message**, check the selected model. Even with Sandboxed access, the model can receive your message, recent conversation, permitted source (including untracked code), paths and tool results. Cloud requests can use quota or credits. [Account and data details](docs/CHATGPT.md#what-the-direct-provider-sends)
 
-1. Enter `/login`, confirm the profile and sign in with ChatGPT in your browser. Bolt connects directly with an eligible account. No Codex CLI or API key is required.
+1. Enter `/login` and choose **ChatGPT** or **Amazon Bedrock**. Sign in with ChatGPT in your browser or [choose your AWS profile](docs/BEDROCK_START.md). AWS charges apply to Bedrock model calls.
 2. Enter `/permissions`, type **r** and press Enter for **Read only**. Check the folder and model with `/show`.
 3. Ask in plain language.
 
@@ -87,7 +87,7 @@ Isolated Python, JavaScript and TypeScript checks require the [separate Linux x8
 | --- | --- |
 | Sign in with ChatGPT | `/login status` checks local state. [Profiles, browser sign-in and troubleshooting](docs/CHATGPT.md) |
 | Run a local model | Start the [local peer](integrations/local/README.md) separately on Linux or macOS. Select it with `--provider local --local-profile PATH`. |
-| Use Amazon Bedrock | [Start a Bedrock chat](docs/BEDROCK_START.md) with a short-lived [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) through `AWS_BEARER_TOKEN_BEDROCK`. `--provider bedrock --region REGION --model ID --allow-metered` authorizes billable inference. [Shared budget estimates](docs/BEDROCK_BUDGET.md) cannot cap the invoice. |
+| Use Amazon Bedrock | Enter `/login bedrock`. Choose your [AWS profile, SSO or a Bedrock API key](docs/BEDROCK_START.md). AWS bills model calls separately. |
 | Bring project conventions | Select a reviewed [skill](docs/SKILLS.md) with `/skill PATH`. `/help-level guided` enables extra guidance. [How Bolt adapts](docs/LEARNING.md) |
 | Give the agent a reusable lookup | [Extensions](docs/EXTENSIONS.md) name read-only programs. [Code Mode](docs/CODE_MODE.md) combines several lookups in one model turn. [Try all four add-ons](docs/ADDONS.md) |
 | Connect other tools | [Use a local MCP tool in Bolt](docs/MCP_CLIENT.md) or [use Bolt from another client](docs/MCP_QUICKSTART.md). [Connect an existing Codex conversation](docs/CODEX.md) |
@@ -95,9 +95,9 @@ Isolated Python, JavaScript and TypeScript checks require the [separate Linux x8
 <details>
 <summary>Bedrock setup and billing</summary>
 
-Select an enabled [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) model with named tool choice in a [supported region](src/provider/bedrock.rs). Supply the key through a trusted secret manager. Keep it out of command arguments and project files. Bolt uses the supplied key directly and cannot identify its account. Inference profiles can route requests across regions.
+Select an enabled [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) model with named tool choice in a [supported region](src/provider/bedrock.rs). Bolt signs requests with the chosen AWS credentials. You can also paste a Bedrock key into a hidden prompt. Check the account before confirming. The model chooser cannot verify entitlement or cap your AWS bill. Inference profiles can route requests across regions.
 
-Each request can send selected excerpts and tool results to AWS. Each decision requests up to 4,096 output tokens. A lost reply can still incur charges. Check provider usage before retrying. Continuing or forking a Bedrock task requires the same key. [Budget and cache accounting](docs/BEDROCK_BUDGET.md)
+Each request can send selected excerpts and tool results to AWS. Each decision requests up to 4,096 output tokens. A lost reply can still incur charges. Check provider usage before retrying. Continuing or forking a Bedrock task requires the original credentials. [Budget and cache accounting](docs/BEDROCK_BUDGET.md)
 
 </details>
 

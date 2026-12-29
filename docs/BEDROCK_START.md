@@ -1,40 +1,49 @@
-# Start a chat with Amazon Bedrock
+# Use Amazon Bedrock in Bolt
 
-Bolt can send your request, selected code and tool results to Amazon Bedrock. AWS charges your AWS account. ChatGPT sign-in and subscription credits do not cover this route. The `--allow-metered` flag gives Bolt permission to use paid inference **without a hard dollar cap**.
+Open Bolt in your project. Type **`/login bedrock`** or choose **Amazon Bedrock** from `/login`.
 
-## Before you start
+1. Choose your AWS profile. Type part of its name to filter the list or move with the arrow keys. If you use AWS IAM Identity Center, Bolt offers to open your browser when the session needs a refresh.
+2. Check the region and choose a model enabled for your account. To use another one, choose **Enter a model or inference profile ID**. You can also change the region.
+3. Confirm the profile, region, model and AWS charges. Choose **Use and remember selection** to keep these choices for later. In a new chat, `/login bedrock` offers your saved selection. Press Esc to leave an existing connection unchanged.
 
-1. In the [Amazon Bedrock console](https://console.aws.amazon.com/bedrock/), choose a region where your account can invoke the model. Use a model that supports Converse and named tool choice. Copy its model ID or inference profile ID. Bolt does not accept an ARN, a display name or a URL. Cross-region inference profiles can route requests to other regions.
-2. Use the console’s **API keys** section to generate a [short-term Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html). Keep the key out of chat, command history, project files and source control. Check which AWS account you are using. Bolt cannot identify it from the key.
-3. Open Terminal in your project. Run `bh --version` to confirm which executable is active. With a portable download, use the full path of the extracted `bh` or `bh.exe` wherever the examples use `bh`.
+**AWS bills model calls separately from ChatGPT.** Connecting makes no inference request. AWS CLI may contact AWS to obtain credentials. Once you confirm, model calls in this chat have no hard dollar cap. A task can send your message, permitted code, recent context, paths and tool results to AWS. Inference profiles may route requests across regions.
 
-## Mac with the default zsh shell
+Choose `/permissions` and **Read only** to explore a project first. Try asking “Where do we calculate shipping?” This is a billable request. Ordinary follow-up questions reuse your project permission while the account, model, project and grants still match. You can change permissions between requests.
 
-Paste this block into Terminal, then respond to the three prompts. The key is hidden when typed and the variable is scoped to the subshell. Your terminal won’t display dots while you enter it.
+## Already use AWS?
 
-```zsh
-(
-  read -r "region?AWS region (e.g. us-east-1): " || exit 1
-  read -r "model?Model or inference profile ID: " || exit 1
-  read -rs "AWS_BEARER_TOKEN_BEDROCK?Bedrock API key (hidden): " || exit 1
-  echo
-  export AWS_BEARER_TOKEN_BEDROCK
-  bh chat --provider bedrock --region "$region" --model "$model" --allow-metered
-)
-```
+Bolt reads the standard [AWS configuration and credentials files](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html) when you open the Bedrock picker. It leaves those files alone. A named profile can keep its region in `~/.aws/config` and keys in `~/.aws/credentials`. Windows uses the corresponding files under the user profile.
 
-## Using a secret manager on any platform
+| Your setup | What to choose |
+| --- | --- |
+| Long-lived IAM keys, temporary keys with a session token, or a Bedrock bearer key | Select the named or default profile. Bolt handles these directly. |
+| [IAM Identity Center](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html), a cached AWS login, or an assumed role with a supported source profile | Select the profile. Install a current [AWS CLI v2](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) with `configure export-credentials`. Bolt can open browser sign-in for the SSO source. For an expired AWS login, refresh it in AWS CLI. |
+| Credentials already in the terminal | Choose **AWS credentials from this terminal** or **Bedrock key from this terminal**. This is optional. |
+| A [Bedrock API key](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html) | Choose **Paste a Bedrock API key**. Paste only at the hidden prompt. Use it for this chat or choose to save it encrypted in Bolt’s local vault. |
 
-Have your trusted secret manager set `AWS_BEARER_TOKEN_BEDROCK` in the environment for the Bolt process. Replace the region and `YOUR_MODEL_ID` with your actual values.
+For a profile, Bolt saves the selection without copying AWS credentials into its vault. The active connection keeps credentials in process memory. For a saved pasted key, Bolt uses its existing secure storage and may ask for a local passphrase. Never put a secret into the chat composer, command arguments or a project file.
 
-```sh
-bh chat --provider bedrock --region us-east-1 --model YOUR_MODEL_ID --allow-metered
-```
+Bolt respects `AWS_CONFIG_FILE` and `AWS_SHARED_CREDENTIALS_FILE` with absolute paths. `AWS_PROFILE` or `AWS_DEFAULT_PROFILE` highlights a preferred profile. `AWS_REGION` or `AWS_DEFAULT_REGION` can supply a region for a new selection. Explicit launch settings and saved choices take precedence over these region defaults. Bolt displays the destination before you confirm.
 
-## In Bolt
+## Change or disconnect
 
-Confirm the Bedrock model and metered charges before sending a message. Choose `/permissions` and **Read only** to start. A local `/help` or `/find` does not call AWS. A natural-language task such as “Where is shipping calculated?” can send data to AWS and incur charges. Use `/exit` to quit. `/login` signs in to ChatGPT.
+- `/login status` checks the active connection locally. It cannot guarantee access to a model.
+- Use `/login bedrock` again to change the model, region or account. A temporary choice can leave your saved selection in place. Switching providers starts with fresh model context and permissions.
+- With Bedrock active, `/logout` disconnects and removes the active saved sign-in if it still matches. `/logout bedrock` explicitly removes the saved Bedrock sign-in. Both leave AWS files and AWS sessions intact. Revoke keys or end SSO sessions separately in AWS.
+- `/exit` closes the chat. A saved selection never authorizes background inference.
 
-- **Missing key** — Bolt reads `AWS_BEARER_TOKEN_BEDROCK`. An AWS CLI profile alone is insufficient. A rotated key requires a new task.
-- **Access denied or model unavailable** — check the region, key expiry, IAM permissions, model access and support for named tool choice. Use an inference profile ID if the model requires one.
-- **Cost control** — a [local budget file](BEDROCK_BUDGET.md) can limit Bolt’s estimate. AWS determines the bill. Review your AWS usage before retrying after a lost reply.
+## Troubleshooting
+
+**Missing profile.** Open Bolt in a project separate from your AWS files. Bolt reads regular files outside the project, up to 512 KiB each. It rejects links and ambiguous configuration. On Unix, use files you own with no group or other write permission. Shared-file discovery is off in `--bare`. A config with only a region can supply a default for a pasted key.
+
+**Profile requires a helper.** Bolt looks for AWS CLI v2 in standard installation locations, including Homebrew and Windows Program Files. Bolt skips project executables. Custom credential processes, web identity, metadata services, interactive MFA prompts and CLI plugins are outside this sign-in flow. Settings such as custom endpoints, trust roots or executable helpers can prevent CLI-assisted login. Use a standard profile, temporary AWS credentials or a Bedrock key instead. With a remote terminal, complete AWS SSO outside Bolt first.
+
+**Model denied.** Check IAM permission to invoke the model, your AWS session, the [supported commercial region](../src/provider/bedrock.rs), and the model’s support for [Converse](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html) with named tool choice. The shortcuts are suggestions. Enter a model or inference profile ID directly if needed. URLs, ARNs and display names are unsupported.
+
+**Credentials changed.** Reconnect after editing the AWS files or refreshing expired credentials. A continuation or fork needs the original credential identity. Start a new task after rotating credentials. If a response was lost, check AWS usage before trying again.
+
+## Automation
+
+For a noninteractive job, explicitly select `--provider bedrock --aws-profile NAME --model MODEL_ID --allow-metered`. Add `--region REGION` if the profile has no supported region. The flag authorizes billable requests without an invoice ceiling. The named profile must be ready to use without interactive sign-in. Jobs without `--aws-profile` still require `AWS_BEARER_TOKEN_BEDROCK` from a trusted environment. A missing key cannot silently send a job to a different account.
+
+Use a separate [rate sheet and budget](BEDROCK_BUDGET.md) for shared local estimates or explicit cache checkpoints. These launches pin the route and keep per-request review.
