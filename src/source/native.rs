@@ -6,19 +6,40 @@ use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags, Stat, fstat, ope
 
 pub(super) struct Leaf<'a> {
     pub(super) name: &'a str,
-    pub(super) observed: Stat,
+    pub(super) observed: Stamp,
 }
 
-fn same(a: &Stat, b: &Stat) -> bool {
-    a.st_dev == b.st_dev
-        && a.st_ino == b.st_ino
-        && a.st_size == b.st_size
-        && a.st_mode == b.st_mode
-        && a.st_nlink == b.st_nlink
-        && a.st_mtime == b.st_mtime
-        && a.st_mtime_nsec == b.st_mtime_nsec
-        && a.st_ctime == b.st_ctime
-        && a.st_ctime_nsec == b.st_ctime_nsec
+// Exact preimage for a selected ordinary file. Keep only the fields
+// we compare. An extra link is always a mismatch. Timestamps include
+// nanoseconds and never substitute for reading bytes.
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(super) struct Stamp {
+    pub(super) st_dev: u64,
+    pub(super) st_ino: u64,
+    pub(super) st_mode: u32,
+    len: u32,
+    mtime: i64,
+    ctime: i64,
+    mtime_ns: u32,
+    ctime_ns: u32,
+}
+
+impl Stamp {
+    fn from_stat(m: &Stat) -> Option<Self> {
+        if m.st_nlink != 1 {
+            return None;
+        }
+        Some(Self {
+            st_dev: m.st_dev,
+            st_ino: m.st_ino,
+            st_mode: m.st_mode,
+            len: m.st_size.try_into().ok()?,
+            mtime: m.st_mtime,
+            ctime: m.st_ctime,
+            mtime_ns: m.st_mtime_nsec.try_into().ok()?,
+            ctime_ns: m.st_ctime_nsec.try_into().ok()?,
+        })
+    }
 }
 
 // Only source capture uses this path. Controller state, operator inputs
@@ -66,21 +87,16 @@ impl<'a> Leaf<'a> {
                 "Special modes, hard links, oversized files and non-regular files are excluded.",
             ));
         }
+        let observed = Stamp::from_stat(&observed).ok_or_else(stale_source)?;
         Ok(Self { name, observed })
     }
 
     pub(super) fn len(&self) -> usize {
-        self.observed.st_size as usize
+        self.observed.len as usize
     }
 
-    // Match the portable reader's regular file, link, mode, timestamp,
-    // identity, length and EOF checks. Never read a changed preimage.
-    pub(super) fn consume<T>(
-        &self,
-        dir: &Dir,
-        read: impl FnOnce(&mut fs::File) -> Result<T>,
-    ) -> Result<T> {
-        let mut file = match openat2(
+    fn open(&self, dir: &Dir) -> Result<fs::File> {
+        let file = match openat2(
             dir,
             self.name,
             OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NOCTTY | OFlags::NONBLOCK,
@@ -98,27 +114,65 @@ impl<'a> Leaf<'a> {
         };
         let actual =
             fstat(&file).map_err(|e| Problem::io("Cannot identify the selected file", e.into()))?;
-        if !same(&actual, &self.observed) {
+        if Stamp::from_stat(&actual) != Some(self.observed) {
             return Err(Problem::stale("The file changed during opening."));
         }
+        Ok(file)
+    }
+
+    fn check_name(&self, dir: &Dir) -> Result<()> {
+        let current = statat(dir, self.name, AtFlags::SYMLINK_NOFOLLOW)
+            .map_err(|e| Problem::io("Cannot confirm the selected file", e.into()))?;
+        if Stamp::from_stat(&current) != Some(self.observed) {
+            return Err(Problem::stale("The selected file changed while reading."));
+        }
+        Ok(())
+    }
+
+    // Ask for one byte beyond the admitted length, including for empty
+    // files. Never hash that sentinel or publish an incomplete page.
+    // Keep the checked descriptor open through the final name lookup.
+    // Its inode cannot be recycled, so the closing stat also checks the
+    // open object's size, mode, link count and timestamps.
+    pub(super) fn read_page(
+        &self,
+        dir: &Dir,
+        clock: &crate::runtime::Clock,
+        dst: &mut [u8],
+    ) -> Result<()> {
+        debug_assert_eq!(dst.len(), self.len() + 1);
+        let mut file = self.open(dir)?;
+        clock.guard()?;
+        let n = file
+            .read(dst)
+            .map_err(|e| Problem::io("Cannot read source page", e))?;
+        if n != self.len() {
+            return Err(Problem::stale("The selected file changed while reading."));
+        }
+        self.check_name(dir)
+    }
+
+    // Match the portable reader's regular file, link, mode, timestamp,
+    // identity, length and EOF checks. Never read a changed preimage.
+    pub(super) fn consume<T>(
+        &self,
+        dir: &Dir,
+        read: impl FnOnce(&mut fs::File) -> Result<T>,
+    ) -> Result<T> {
+        let mut file = self.open(dir)?;
         let value = read(&mut file)?;
         if file
             .read(&mut [0])
             .map_err(|e| Problem::io("Cannot confirm end of file", e))?
             != 0
-            || !same(
-                &actual,
+            || Stamp::from_stat(
                 &fstat(&file)
                     .map_err(|e| Problem::io("Cannot identify the open file", e.into()))?,
-            )
-            || !same(
-                &actual,
-                &statat(dir, self.name, AtFlags::SYMLINK_NOFOLLOW)
-                    .map_err(|e| Problem::io("Cannot confirm the selected file", e.into()))?,
-            )
+            ) != Some(self.observed)
         {
             return Err(Problem::stale("The selected file changed while reading."));
         }
+        self.check_name(dir)?;
         Ok(value)
     }
 }

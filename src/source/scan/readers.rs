@@ -3,13 +3,14 @@
 //! for individual files. Only the caller updates the revision and results.
 use super::*;
 use crate::runtime::{CONTROLLER_MIB, headroom_mib};
-use crate::source::native::Leaf;
+use crate::source::native::{Leaf, Stamp};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::{
     sync::mpsc::{Receiver, SyncSender, sync_channel},
     thread,
 };
 
-pub(super) const WORKERS: usize = 3;
+pub(super) const WORKERS: usize = 4;
 const WIDTH: usize = 96;
 const MIN_ENTRIES: usize = 4096;
 const EXTRA_MIB: u64 = 2;
@@ -21,9 +22,9 @@ type Entry = (std::ops::Range<u32>, bool);
 // the entire canonical header as well as the file data, path and mode.
 const HEADER: usize = 1 + 8 + 8 + 8 + 4 + 8;
 
-// A worker receives a slot only when this entire group fits. All
-// metadata, including the name binding before open, stays on that
-// worker. The controller receives a single canonical hash input.
+// A worker receives a slot only when this entire group fits. The
+// controller receives a canonical hash input and, for a complete live
+// walk, the stamps needed to bind a fresh open to the same objects.
 fn reserve<'a>(
     dir: &Dir,
     clock: &Clock,
@@ -63,12 +64,13 @@ fn reserve<'a>(
 struct Frame<'a> {
     data: Vec<u8>,
     patterns: Vec<Pattern<'a>>,
+    stamps: Option<Vec<Stamp>>,
     bytes: u64,
 }
 impl<'a> Frame<'a> {
     fn new(patterns: &[Pattern<'a>]) -> Self {
         Self {
-            data: Vec::with_capacity(PAGE),
+            data: Vec::with_capacity(PAGE + 1),
             patterns: patterns
                 .iter()
                 .map(|p| Pattern {
@@ -79,12 +81,16 @@ impl<'a> Frame<'a> {
                     hits: vec![],
                 })
                 .collect(),
+            stamps: None,
             bytes: 0,
         }
     }
 
     fn read(&mut self, dir: &Dir, clock: &Clock, leaves: &[Leaf<'_>], verify: bool) -> Result<()> {
         self.data.clear();
+        if let Some(stamps) = &mut self.stamps {
+            stamps.clear();
+        }
         self.bytes = 0;
         for p in &mut self.patterns {
             p.matches = 0;
@@ -102,19 +108,16 @@ impl<'a> Frame<'a> {
             frame.extend_from_slice(&(m.st_mode & 0o7777).to_le_bytes());
             frame.extend_from_slice(&(leaf.len() as u64).to_le_bytes());
             let at = frame.len();
-            frame.resize(at + leaf.len(), 0);
-            let data = &mut frame[at..];
+            frame.resize(at + leaf.len() + 1, 0);
             clock.guard()?;
-            leaf.consume(dir, |file| {
-                if !data.is_empty() {
-                    clock.guard()?;
-                    file.read_exact(data)
-                        .map_err(|e| Problem::io("Cannot read source page", e))?;
-                }
-                Ok(())
-            })?;
+            leaf.read_page(dir, clock, &mut frame[at..])?;
+            frame.pop();
+            let data = &frame[at..];
             self.bytes += data.len() as u64;
             if !verify {
+                if let Some(stamps) = &mut self.stamps {
+                    stamps.push(leaf.observed);
+                }
                 let text = source_text(data, true)?;
                 Screen::default().page(text, data.len())?;
                 for p in &mut self.patterns {
@@ -226,7 +229,10 @@ impl Plan<'_> {
                 let (recycle, pending) = sync_channel(PAGES_PER_WORKER);
                 let (publish, done) = sync_channel(PAGES_PER_WORKER);
                 for _ in 0..PAGES_PER_WORKER {
-                    let frame = Frame::new(if self.verify { &[] } else { &scan.patterns });
+                    let mut frame = Frame::new(if self.verify { &[] } else { &scan.patterns });
+                    if scan.ordered.is_some() {
+                        frame.stamps = Some(Vec::with_capacity(WIDTH));
+                    }
                     recycle.send(frame).map_err(interrupted)?;
                 }
                 // No content is read until the controller has all workers.
@@ -250,6 +256,12 @@ impl Plan<'_> {
                 };
                 self.clock.guard()?;
                 frame.commit(scan, chunk.len());
+                if let Some(order) = &mut scan.ordered {
+                    order.prefixes.push(scan.tree.clone());
+                    order
+                        .stamps
+                        .extend_from_slice(frame.stamps.as_deref().ok_or_else(stale_source)?);
+                }
                 let _ = lane.recycle.send(frame);
             }
             Ok(scan.files - start)
@@ -262,13 +274,211 @@ fn capacity(clock: &Clock, available: Option<u64>, cpus: usize) -> bool {
     clock.limits.pool_mib.is_none()
         && clock.limits.memory_mib >= needed
         && available.is_some_and(|mib| mib >= needed)
-        && cpus > WORKERS
+        && cpus >= WORKERS
+}
+
+// The first walk already established the byte order, aliases and selection.
+// Keep offsets only for complete flat live walks. A new listing must match
+// every selected name and boundary in enumeration order, plus omissions.
+// Otherwise discard the order and run the ordinary independent walk.
+pub(super) struct Ordered {
+    names: String,
+    entries: Vec<Entry>,
+    lengths: Vec<u8>,
+    omitted: usize,
+    prefixes: Vec<Sha256>,
+    stamps: Vec<Stamp>,
+}
+
+impl Ordered {
+    pub(super) fn start(scan: &Scan<'_>, prefix: &str, entries: &[Entry]) -> Option<Self> {
+        if scan.verify
+            || scan.parallel.is_none()
+            || !scan.input.live()
+            || prefix != "."
+            || entries.len() < MIN_ENTRIES
+        {
+            return None;
+        }
+        let mut lengths = Vec::with_capacity(entries.len());
+        for (span, dir) in entries {
+            if *dir {
+                return None;
+            }
+            lengths.push(span.len().try_into().ok()?);
+        }
+        Some(Self {
+            names: String::new(),
+            entries: Vec::new(),
+            lengths,
+            omitted: scan.omitted,
+            prefixes: vec![],
+            stamps: vec![],
+        })
+    }
+
+    pub(super) fn finish(&mut self, names: String, entries: Vec<Entry>) {
+        self.names = names;
+        self.entries = entries;
+    }
+
+    fn check(&self, dir: &Dir, clock: &Clock) -> Result<u64> {
+        clock.guard()?;
+        let groups = self.entries.len().div_ceil(WIDTH);
+        if self.prefixes.len() != groups + 1 || self.stamps.len() != self.entries.len() {
+            return Err(stale_source());
+        }
+        // The controller is one of the readers. Only assignment is
+        // shared. Scope exit joins every reader before releasing results.
+        let next = AtomicUsize::new(0);
+        let read = || {
+            let mut frame = Frame::new(&[]);
+            let mut bytes = 0;
+            let mut leaves = Vec::with_capacity(WIDTH);
+            loop {
+                let i = next.fetch_add(1, Relaxed);
+                if i >= groups {
+                    break;
+                }
+                let start = i * WIDTH;
+                for ((span, _), &observed) in self.entries[start..]
+                    .iter()
+                    .zip(&self.stamps[start..])
+                    .take(WIDTH)
+                {
+                    let name = &self.names[span.start as usize..span.end as usize];
+                    leaves.push(Leaf { name, observed });
+                }
+                // Each fresh group must advance its own exact incoming
+                // SHA-256 state to the expected prefix digest. This lets
+                // any worker finish first without changing the v1 revision.
+                let result = frame.read(dir, clock, &leaves, true).and_then(|()| {
+                    let mut fresh = self.prefixes[i].clone();
+                    fresh.update(&frame.data);
+                    if fresh.finalize() != self.prefixes[i + 1].clone().finalize() {
+                        return Err(stale_source());
+                    }
+                    Ok(())
+                });
+                if let Err(e) = result {
+                    next.store(groups, Relaxed);
+                    return Err(e);
+                }
+                leaves.clear();
+                bytes += frame.bytes;
+            }
+            Ok(bytes)
+        };
+        thread::scope(|scope| {
+            let mut workers = Vec::with_capacity(WORKERS - 1);
+            for _ in 1..WORKERS {
+                clock.guard()?;
+                let Ok(worker) = thread::Builder::new()
+                    .stack_size(STACK)
+                    .spawn_scoped(scope, read)
+                else {
+                    next.store(groups, Relaxed);
+                    return Err(Problem::blocked(
+                        "Could not start all recheck readers. Retry without --parallel.",
+                    ));
+                };
+                workers.push(worker);
+            }
+            let mut bytes = read()?;
+            for worker in workers {
+                bytes += worker.join().map_err(interrupted)??;
+            }
+            Ok(bytes)
+        })
+    }
+
+    fn matches(
+        &self,
+        dir: &Dir,
+        listing: &mut Listing,
+        clock: &Clock,
+        globs: &Globs,
+    ) -> Result<bool> {
+        let filter = globs.directory(".");
+        let mut omitted = 0;
+        let mut index = 0usize;
+        let mut at = 0;
+        let mut same = true;
+        listing.read(dir, |name, kind| {
+            if (index + omitted).is_multiple_of(128usize) {
+                clock.guard()?;
+            }
+            if index + omitted >= MAX_ENTRIES {
+                return Err(Problem::exhausted(
+                    "Source selection exceeds 250,000 entries.",
+                ));
+            }
+            if kind == Kind::Omitted
+                || (self.omitted != 0
+                    && kind == Kind::File
+                    && (!selection::code(name) || !filter.includes(name)))
+            {
+                omitted += 1;
+                return Ok(());
+            }
+            same = same
+                && kind == Kind::File
+                && self
+                    .lengths
+                    .get(index)
+                    .is_some_and(|&n| n as usize == name.len())
+                && self.names.as_bytes().get(at..at + name.len()) == Some(name.as_bytes());
+            at += name.len();
+            index += 1;
+            Ok(())
+        })?;
+        Ok(
+            same && index == self.entries.len()
+                && at == self.names.len()
+                && omitted == self.omitted,
+        )
+    }
 }
 
 impl Scan<'_> {
+    pub(super) fn revisit(&mut self, dir: &Dir) -> Result<bool> {
+        let Some(order) = self.ordered.take() else {
+            return Ok(false);
+        };
+        if !capacity(
+            self.clock,
+            headroom_mib(),
+            thread::available_parallelism().map_or(0, usize::from),
+        ) || !order.matches(dir, &mut self.listing, self.clock, &self.globs)?
+        {
+            return Ok(false);
+        }
+        if self.tree.clone().finalize()
+            != order
+                .prefixes
+                .first()
+                .ok_or_else(stale_source)?
+                .clone()
+                .finalize()
+        {
+            return Err(stale_source());
+        }
+        self.bytes = order.check(dir, self.clock)?;
+        self.files = order.entries.len();
+        self.omitted = order.omitted;
+        self.entries = self.files + self.omitted;
+        // All transitions, including the tail, matched the newly opened files.
+        self.tree = order.prefixes.last().ok_or_else(stale_source)?.clone();
+        if let Some(counts) = &mut self.parallel {
+            counts[1] = self.files;
+        }
+        Ok(true)
+    }
+
     pub(super) fn batches(&mut self, dir: &Dir, names: &str, entries: &[Entry]) -> Result<usize> {
         // Charge the worst-case page for every group before dispatch.
-        // At most two pages and one metadata vector per worker are live.
+        // The recheck retains only the listing, compact stamps and a
+        // SHA-256 state per complete group. See the capacity test.
         let reserved = entries.len().div_ceil(WIDTH) * PAGE;
         // The folder path uses the same validated, sorted directory
         // entries and full content digest. Never skip a private overlay
@@ -293,6 +503,13 @@ impl Scan<'_> {
             )
         {
             return Ok(0);
+        }
+        if let Some(order) = &mut self.ordered {
+            order
+                .prefixes
+                .reserve_exact(entries.len().div_ceil(WIDTH) + 1);
+            order.prefixes.push(self.tree.clone());
+            order.stamps.reserve_exact(entries.len());
         }
         Plan {
             dir,
@@ -339,14 +556,129 @@ mod tests {
     }
 
     #[test]
+    fn extra_pages_stacks_and_recheck_index_fit_the_existing_reservation() {
+        // Names and sorted offsets already belong to the ordinary listing.
+        let n = NAMES_BUDGET / 96;
+        assert_eq!(size_of::<Stamp>(), 48);
+        let lane = STACK
+            + WIDTH * size_of::<Leaf>()
+            + PAGES_PER_WORKER * (PAGE + 1 + WIDTH * size_of::<Stamp>());
+        let recheck = n * (1 + size_of::<Stamp>()) + (n.div_ceil(WIDTH) + 1) * size_of::<Sha256>();
+        assert!(WORKERS * lane + recheck < EXTRA_MIB as usize * 1024 * 1024);
+    }
+
+    #[test]
+    fn every_prefix_is_checked_including_a_partial_tail_and_unchanged_metadata() {
+        let temp = tempfile::tempdir().unwrap();
+        let n = WIDTH * 5 + 3;
+        let (dir, names, entries) = fixture(temp.path(), n);
+        let clock = clock();
+        let queries = ["absent".to_owned()];
+        let mut scan = scanner(&clock, &queries, None).unwrap();
+        scan.tree.update(b"root header");
+        scan.ordered = Some(Box::new(Ordered {
+            names: String::new(),
+            entries: vec![],
+            omitted: 0,
+            lengths: vec![],
+            prefixes: vec![scan.tree.clone()],
+            stamps: vec![],
+        }));
+        let plan = Plan {
+            dir: &dir,
+            clock: &clock,
+            names: &names,
+            entries: &entries,
+            folder: None,
+            verify: false,
+        };
+        assert_eq!(plan.execute(&mut scan).unwrap(), n);
+        let mut order = scan.ordered.take().unwrap();
+        order.finish(names, entries);
+        assert_eq!(order.check(&dir, &clock).unwrap(), scan.bytes);
+        assert_eq!(scan.patterns[0].matches, 0);
+        for i in [0, 1, order.prefixes.len() - 1] {
+            let original = order.prefixes[i].clone();
+            order.prefixes[i].update([1]);
+            assert_eq!(order.check(&dir, &clock).unwrap_err().status, Status::Stale);
+            order.prefixes[i] = original;
+        }
+        let last = order.stamps.pop().unwrap();
+        assert_eq!(order.check(&dir, &clock).unwrap_err().status, Status::Stale);
+        order.stamps.push(last);
+        let cancel = Clock::new(Limits::new(30, 1024), Arc::new(AtomicBool::new(true)));
+        assert_eq!(
+            order.check(&dir, &cancel).unwrap_err().status,
+            Status::Cancelled
+        );
+
+        let name = format!("f{:04}.ts", n - 1);
+        let path = temp.path().join(&name);
+        let size = fs::metadata(&path).unwrap().len() as usize;
+        fs::write(&path, vec![b' '; size]).unwrap();
+        // Even giving the changed non-match a matching stamp must not
+        // let the content check pass.
+        order.stamps[n - 1] = Leaf::inspect(&dir, &name, PAGE).unwrap().observed;
+        assert_eq!(order.check(&dir, &clock).unwrap_err().status, Status::Stale);
+    }
+
+    #[test]
+    fn new_listing_requires_exact_name_boundaries_kinds_and_omissions() {
+        let temp = tempfile::tempdir().unwrap();
+        let (dir, _, _) = fixture(temp.path(), 3);
+        let clock = clock();
+        let mut scan = scanner(&clock, &[], None).unwrap();
+        let mut order = Ordered {
+            names: String::new(),
+            entries: vec![],
+            lengths: vec![],
+            omitted: 0,
+            prefixes: vec![],
+            stamps: vec![],
+        };
+        scan.listing
+            .read(&dir, |name, _| {
+                let start = order.names.len();
+                order.names.push_str(name);
+                order
+                    .entries
+                    .push((start as u32..order.names.len() as u32, false));
+                order.lengths.push(name.len() as u8);
+                Ok(())
+            })
+            .unwrap();
+        let mut matches = |order: &Ordered| {
+            order
+                .matches(&dir, &mut scan.listing, &clock, &scan.globs)
+                .unwrap()
+        };
+        assert!(matches(&order));
+        order.lengths[0] -= 1;
+        order.lengths[1] += 1;
+        assert!(!matches(&order));
+        order.lengths[0] += 1;
+        order.lengths[1] -= 1;
+        fs::create_dir(temp.path().join(".git")).unwrap();
+        assert!(!matches(&order));
+        order.omitted = 1;
+        assert!(matches(&order));
+        fs::write(temp.path().join("added.ts"), "new").unwrap();
+        assert!(!matches(&order));
+        fs::remove_file(temp.path().join("added.ts")).unwrap();
+        fs::remove_file(temp.path().join("f0000.ts")).unwrap();
+        fs::create_dir(temp.path().join("f0000.ts")).unwrap();
+        assert!(!matches(&order));
+    }
+
+    #[test]
     fn headroom_and_selection_limits_precede_dispatch() {
         let mut clock = clock();
         let need = CONTROLLER_MIB + EXTRA_MIB;
-        let cpus = WORKERS + 1;
+        let cpus = WORKERS;
         assert!(capacity(&clock, Some(need), cpus));
         assert!(!capacity(&clock, None, cpus));
         assert!(!capacity(&clock, Some(need - 1), cpus));
-        assert!(!capacity(&clock, Some(need), WORKERS));
+        assert!(!capacity(&clock, Some(need), WORKERS - 1));
         clock.limits.pool_mib = Some(256);
         assert!(!capacity(&clock, Some(need), cpus));
         clock.limits.pool_mib = None;

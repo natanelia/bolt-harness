@@ -440,6 +440,12 @@ struct Scan<'a> {
         target_pointer_width = "64"
     ))]
     parallel: Option<[usize; 2]>,
+    #[cfg(all(
+        target_os = "linux",
+        target_arch = "x86_64",
+        target_pointer_width = "64"
+    ))]
+    ordered: Option<Box<readers::Ordered>>,
     globs: Globs,
     output: Option<Window>,
     paths: Option<paths::Paths>,
@@ -621,6 +627,14 @@ impl Scan<'_> {
         }
         self.activity.directory(dir, &meta);
         self.mark(b'd', prefix, &meta);
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        if self.verify && prefix == "." && self.revisit(dir)? {
+            return Ok(());
+        }
         // Keep sibling labels in one allocation. The name allowance bounds
         // every offset, including labels not yet validated for opening.
         type Span = std::ops::Range<u32>;
@@ -668,6 +682,14 @@ impl Scan<'_> {
             children.push((start as u32..names.len() as u32, kind == Kind::Directory));
             Ok(())
         })?;
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        {
+            self.ordered = readers::Ordered::start(self, prefix, &children).map(Box::new);
+        }
         // With no ASCII capitals, the byte order used for the revision
         // already puts every possible alias together.
         let fold = names.bytes().any(|b| b.is_ascii_uppercase());
@@ -711,6 +733,13 @@ impl Scan<'_> {
             let n = self.batches(dir, &names, &children)?;
             if let Some(counts) = &mut self.parallel {
                 counts[usize::from(self.verify)] = n;
+            }
+            if let Some(mut order) = self.ordered.take()
+                && n == children.len()
+            {
+                order.finish(names, children);
+                self.ordered = Some(order);
+                return Ok(());
             }
             n
         } else {
@@ -1034,6 +1063,12 @@ fn scanner<'a>(
             target_pointer_width = "64"
         ))]
         parallel: None,
+        #[cfg(all(
+            target_os = "linux",
+            target_arch = "x86_64",
+            target_pointer_width = "64"
+        ))]
+        ordered: None,
         globs: Globs::default(),
         buffer: Box::default(),
         listing: Listing::default(),
