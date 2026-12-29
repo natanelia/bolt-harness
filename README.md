@@ -2,7 +2,7 @@
 
 **A coding agent for your terminal.** Ask why a test fails, describe a fix and review the diff in the same chat. Bolt finds the relevant code, edits it and runs the checks you’ve authorized. You choose the model and where it can work.
 
-[Start a chat](#start-a-chat) · [Choose a build](#choose-a-build) · [See the measurements](evidence/alpha12/RESULTS.md) · [Release status](docs/STATUS.md)
+[Start a chat](#start-a-chat) · [Choose a build](#choose-a-build) · [See the measurements](evidence/alpha16/README.md) · [Release status](docs/STATUS.md)
 
 ![Bolt showing a private diff that changes shipping from $5.50 to $6 in a neighboring folder. Neither project was saved.](website/assets/terminal/desktop/draft.svg)
 
@@ -131,7 +131,9 @@ Use the [install command](#start-a-chat) on macOS 13+ or Linux. It selects your 
 
 ### What we measured
 
-On one Linux x86-64 host running alpha.12, the default [editable prompt](evidence/alpha12/interactive/README.md) took **0.76 ms** at the median and **1.44 ms** at p95. Median proportional memory was **1,760 KiB**. During 100 competing 500 MiB terminal floods, key-to-echo was **1.06 ms at p95**.
+On Linux x86-64, Bolt alpha.16 reached the first prompt in **1.18 ms** at the median over 100 warm launches. Ten open, idle chats together used **2.69 MiB** of proportional memory at the median over ten groups. [Compare the four editors and inspect the raw samples](evidence/alpha16/README.md). Active agents, models and builds need additional memory.
+
+#### Earlier studies
 
 [Search and reading trials](evidence/alpha12/files/README.md) found that four grouped queries took **124.05 ms** at the median on 8,192 files. Codex with four ripgrep workers took **71.06 ms**. Bolt’s optional `/find-all --parallel` took **70.46 ms**, split the 100 pairs evenly with Codex and had a slower p95. For eight excerpts from a 32 MiB file, Bolt took **41.68 ms**, Codex **77.75 ms** and direct `sed` **38.00 ms**.
 

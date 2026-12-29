@@ -2,7 +2,7 @@
 
 The hosted site uses the [site builder](https://github.com/natanelia/bolt-harness/tree/site/build-tools) with `--bash` to transform the reviewed alpha.14 archive. Publish the generated site. The [installer](../install.sh) is the only app installation path on the site. Its pinned payloads live on GitHub. The Linux guest, source and raw evidence remain separate.
 
-The hero and performance section both use the alpha.14 open-chat measurements. The CLI comparisons retain their original version labels. The install command currently delivers alpha.16.
+The hero, performance section and default benchmark charts all use the [alpha.16 comparison](../evidence/alpha16/README.md). The install command delivers that same release. The builder pins the observations, checks sample counts and recomputes all three views. Current measurements render as static HTML with keyboard-accessible radio buttons for ten chats, one chat and startup. Earlier comparisons live on a separate archive page with the original release labels.
 
 ## Archived alpha.14 packaging input
 
